@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aethr film stack ride</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#121617">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: the film stack on the left as the thing you watch, a control column on the right; stacks to one column on a phone. */
+:root{--bg:#eceeed;--panel:#f8f9f8;--fg:#1b2224;--muted:#5a686a;--line:#cdd5d3;--accent:#0e6f78;--ok:#1d7a4c;--warn:#b0561c;--paper:#ffffff;
+  --display:"Archivo",system-ui,sans-serif;--body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121617;--panel:#1a2022;--fg:#e6ecec;--muted:#94a3a4;--line:#2d3739;--accent:#62c4cd;--ok:#74cf9c;--warn:#e9a06c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121617;--panel:#1a2022;--fg:#e6ecec;--muted:#94a3a4;--line:#2d3739;--accent:#62c4cd;--ok:#74cf9c;--warn:#e9a06c;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);padding:24px 16px 48px}
+h1{font:600 clamp(24px,4.5vw,32px)/1.1 var(--display);margin:0;text-wrap:balance}
+h2{font:600 13px/1.2 var(--display);letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:0}
+p{margin:0;max-width:64ch}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+.intro{display:flex;flex-direction:column;gap:6px}
+.muted{color:var(--muted)}
+.cols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px;align-items:start}
+@media (max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="wrap">
+  <div class="intro">
+    <h1>aethr film stack ride</h1>
+    <p class="muted">Three transparent films, each turned by a ride metric. When every metric is on target the films sit evenly spaced and the stack shows its clean pattern. When the bike is stopped the films drop together and the stack goes black and clear. 100% is on target and the band is ±5%.</p>
+  </div>
+  <div class="cols">
+    <div class="stage">
+<style>
+.stage{display:flex;flex-direction:column;gap:12px;min-width:0}
+#stack{width:100%;max-width:460px;aspect-ratio:1;display:block;margin:0 auto}
+.status{font:500 13px/1.4 var(--mono);min-height:2.8em;text-align:center}
+.status.on{color:var(--ok)}.status.off{color:var(--warn)}
+.thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.thumb{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.thumb canvas{width:100%;max-width:130px;aspect-ratio:1}
+.thumb span{font:12px/1.3 var(--mono);color:var(--muted);text-align:center}
+.btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+button{font:500 13px var(--body);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 14px;cursor:pointer}
+button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.stage:fullscreen{background:var(--bg);padding:12px;justify-content:center;overflow:auto}
+.stage:fullscreen #stack{max-width:min(96vw,calc(100vh - 250px))}
+</style>
+      <canvas id="stack" width="460" height="460" aria-label="The three films stacked"></canvas>
+      <div class="status" id="status"></div>
+      <div class="btns"><button id="bAnim" aria-pressed="true">Animation on</button><button id="bRide" aria-pressed="true">Simulated ride</button><button id="bStop" aria-pressed="false">Bike stopped</button><button id="bTarget">On target</button><button id="bFull">Ride view</button></div>
+      <div class="thumbs">
+        <div class="thumb"><canvas id="t0" width="130" height="130"></canvas><span id="l0"></span></div>
+        <div class="thumb"><canvas id="t1" width="130" height="130"></canvas><span id="l1"></span></div>
+        <div class="thumb"><canvas id="t2" width="130" height="130"></canvas><span id="l2"></span></div>
+      </div>
+    </div>
+    <div class="controls">
+<style>
+.controls{display:flex;flex-direction:column;gap:20px;min-width:0}
+.group{display:flex;flex-direction:column;gap:10px;padding-top:14px;border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:92px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center}
+.sw{display:flex;align-items:center;gap:8px;font-weight:500}
+.sw i{width:14px;height:14px;border-radius:50%;border:1px solid var(--line);flex:none}
+select{font:14px var(--body);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;width:100%;min-width:0}
+.sl{display:grid;grid-template-columns:92px minmax(0,1fr) 84px;gap:8px;align-items:center}
+.sl output{font:13px var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);margin:0;height:24px}
+.check{display:flex;gap:8px;align-items:center}
+.note{font-size:13px;color:var(--muted)}
+.src{display:grid;grid-template-columns:170px minmax(0,1fr);gap:10px;align-items:center}
+.src span{font:13px/1.3 var(--mono);color:var(--muted);overflow-wrap:anywhere}
+.tgs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
+.tgs label{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:8px;align-items:center}
+input[type=number]{font:14px var(--mono);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%}
+</style>
+      <div class="group" style="border-top:0;padding-top:0">
+        <h2>Film pattern</h2>
+        <select id="design" aria-label="Film pattern"></select>
+        <select id="view" aria-label="How the stack is viewed"><option value="disc">View: whole disc</option><option value="hub">View: ring with a centre hub</option><option value="window">View: small window near the rim</option></select>
+        <label class="check"><input type="checkbox" id="backing"> Over a white backing (light passes through twice, so colours are denser)</label>
+      </div>
+      <div class="group">
+        <h2>Live sources</h2>
+        <div class="src"><button id="bGps">GPS speed</button><span id="sGps">off</span></div>
+        <div class="src"><button id="bHr">Heart rate sensor</button><span id="sHr">off</span></div>
+        <div class="src"><button id="bCad">Cadence sensor</button><span id="sCad">off</span></div>
+        <div class="src"><button id="bPow">Power meter</button><span id="sPow">off</span></div>
+        <p class="note">When the first live source connects, the simulated ride switches off and the other metrics sit on target until they get a source of their own. Set any film without a live metric to Hold. The films drop to the bottom below 2 km/h.</p>
+      </div>
+      <div class="group">
+        <h2>Targets</h2>
+        <div id="targetRows" class="tgs"></div>
+      </div>
+      <div class="group">
+        <h2>What turns each film</h2>
+        <div id="discRows"></div>
+        <p class="note"><b>Turn with error</b> sets the film's angle by how far off target the metric is. <b>Drift</b> keeps the film creeping round while the metric is out of band and brings it home when it is back in. <b>Hold</b> keeps it fixed.</p>
+      </div>
+      <div class="group">
+        <h2>Ride metrics</h2>
+        <div id="metricRows"></div>
+      </div>
+      <div class="group">
+        <h2>Motion</h2>
+        <div class="sl"><label for="sens">Sensitivity</label><input id="sens" type="range" min="1" max="12" step="0.5" value="4"><output id="oSens"></output></div>
+        <div class="sl"><label for="spin">Stack spin</label><input id="spin" type="range" min="0" max="20" step="1" value="3"><output id="oSpin"></output></div>
+        <p class="note">Ride view fills the screen with the stack and keeps the screen awake. The simulated ride starts from a standstill, rides for about 35 seconds, then stops, and repeats. Dragging speed to 0 or pressing Bike stopped does the same by hand. Sensitivity is degrees of turn for each 1% off target. Stack spin turns all three films together and does not change the mix. In the window view it is set to 0, because spinning the stack would sweep every colour past the window.</p>
+      </div>
+      <p class="note">Colours assume ideal inks. Printed film will be less saturated, and the black will be nearer dark brown.</p>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+const $=id=>document.getElementById(id), TAU=Math.PI*2, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const NT=720, NR=200;
+const wrapDeg=t=>{let d=(t*180/Math.PI)%360; if(d>180)d-=360; if(d<-180)d+=360; return d;};
+const trap=t=>clamp((120-Math.abs(wrapDeg(t)))/60,0,1);
+const DES=[
+ {n:'Hue wheel',step:120,f:(t,r)=>trap(t)},
+ {n:'Soft wheel',step:120,f:(t,r)=>(1+Math.cos(t))/2},
+ {n:'Colour picker',step:120,f:(t,r)=>trap(t)*r},
+ {n:'Six sectors',step:120,f:(t,r)=>Math.abs(wrapDeg(t))<90?1:0},
+ {n:'Spiral',step:120,f:(t,r)=>trap(t+r*1.5*Math.PI)},
+ {n:'Triple wheel',step:40,f:(t,r)=>trap(3*t)},
+ {n:'Straight fade',step:120,f:(t,r)=>clamp(.5+.75*r*Math.cos(t),0,1)},
+ {n:'Off-centre blob',step:120,f:(t,r)=>clamp(1.15*Math.exp(-(r*r+.25-r*Math.cos(t))/.22),0,1)},
+ {n:'Venn circles',step:120,f:(t,r)=>clamp((.6-Math.hypot(r*Math.cos(t)-.36,r*Math.sin(t)))*60+.5,0,1)},
+ {n:'Soft stripes',step:120,f:(t,r)=>(1+Math.cos(TAU*r*Math.cos(t)/.5))/2},
+ {n:'Offset rings',step:120,f:(t,r)=>(1+Math.cos(TAU*Math.hypot(r*Math.cos(t)-.4,r*Math.sin(t))/.45))/2},
+ {n:'Dot grid',step:120,f:(t,r)=>(1+Math.cos(TAU*r*Math.cos(t)/.4))/2*(1+Math.cos(TAU*r*Math.sin(t)/.4))/2},
+ {n:'Marble',step:120,f:(t,r)=>{const x=r*Math.cos(t),y=r*Math.sin(t);return clamp(.5+.3*(Math.sin(3.1*x+1.7*y+.5)+Math.sin(-2.3*x+3.9*y+2.1)+Math.sin(5.2*x-1.1*y+4)+Math.sin(1.3*x+6.1*y+1.2)),0,1);}},
+ {n:'Waves',step:120,f:(t,r)=>(1+Math.cos(TAU*r*Math.cos(t)/.55+1.6*Math.sin(TAU*r*Math.sin(t)/.7)))/2}
+];
+DES.forEach(d=>{d.lut=new Float32Array(NT*NR);for(let ri=0;ri<NR;ri++)for(let ti=0;ti<NT;ti++)d.lut[ri*NT+ti]=d.f(ti/NT*TAU,ri/(NR-1));});
+const FILMS=[{n:'Cyan',ink:[0,.68,.94],css:'#00aeef'},{n:'Magenta',ink:[.93,0,.55],css:'#ec008c'},{n:'Yellow',ink:[1,.95,0],css:'#fff200'}];
+const METRICS={power:{n:'Power',t:250,u:'W'},hr:{n:'Heart rate',t:150,u:'bpm'},cadence:{n:'Cadence',t:90,u:'rpm'},speed:{n:'Speed',t:30,u:'km/h'}};
+const MK=Object.keys(METRICS);
+const S={targets:{power:250,hr:150,cadence:90,speed:30},anim:!matchMedia('(prefers-reduced-motion: reduce)').matches,stopped:false,view:'disc',design:0,backing:false,sens:4,spin:3,ride:!matchMedia('(prefers-reduced-motion: reduce)').matches,
+  m:{power:1,hr:1,cadence:1,speed:1},discs:[{metric:'power',mode:'turn'},{metric:'hr',mode:'turn'},{metric:'cadence',mode:'turn'}]};
+const off=[0,0,0], cur=[null,null,null], att=[true,true,true]; let base=0;
+const wrapRad=a=>{a%=TAU;if(a>Math.PI)a-=TAU;if(a<-Math.PI)a+=TAU;return a;};
+const smooth=(a,b,x)=>{const u=clamp((x-a)/(b-a),0,1);return u*u*(3-2*u);};
+const isStopped=()=>S.stopped||S.m.speed*S.targets.speed<2;
+const live={power:false,hr:false,cadence:false,speed:false}, liveVal={power:0,hr:0,cadence:0,speed:0};
+const anyLive=()=>MK.some(k=>live[k]);
+
+function geom(n){const c=(n-1)/2,R=n/2-1,idx=[],t=[],r=[],a=[];
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const dx=x-c,dy=y-c,d=Math.hypot(dx,dy);if(d>R+1)continue;
+    idx.push(y*n+x);let th=Math.atan2(dy,dx);if(th<0)th+=TAU;t.push(Math.min(NT-1,Math.floor(th/TAU*NT)));r.push(Math.min(NR-1,Math.round(d/R*(NR-1))));a.push(Math.round(255*clamp(R+1-d,0,1)));}
+  return {n,idx:Uint32Array.from(idx),t:Uint16Array.from(t),r:Uint8Array.from(r),a:Uint8Array.from(a)};}
+function paint(ctx,g,x0,y0,films,phis){
+  const img=ctx.createImageData(g.n,g.n),px=img.data,lut=DES[S.design].lut,m=films.length;
+  const sh=phis.map(p=>((Math.round(p/TAU*NT)%NT)+NT)%NT);
+  for(let p=0;p<g.idx.length;p++){let R=1,G=1,B=1;const ro=g.r[p]*NT,tp=g.t[p];
+    for(let k=0;k<m;k++){let ti=tp-sh[k];if(ti<0)ti+=NT;const d=lut[ro+ti],ink=films[k].ink;R*=1-d*(1-ink[0]);G*=1-d*(1-ink[1]);B*=1-d*(1-ink[2]);}
+    if(S.backing){R*=R;G*=G;B*=B;}
+    const o=g.idx[p]*4;px[o]=R*255;px[o+1]=G*255;px[o+2]=B*255;px[o+3]=g.a[p];}
+  ctx.putImageData(img,x0,y0);}
+function tab(ctx,cx,cy,rad,phi,film,size){const x=cx+Math.cos(phi)*rad,y=cy+Math.sin(phi)*rad;
+  ctx.beginPath();ctx.arc(x,y,size,0,TAU);ctx.fillStyle=film.css;ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle='rgba(20,30,32,.55)';ctx.stroke();}
+
+const main=$('stack').getContext('2d'), GM=geom(400), GT=geom(104);
+const thumbs=[0,1,2].map(i=>$('t'+i).getContext('2d'));
+
+/* controls */
+const dsel=$('design');DES.forEach((d,i)=>dsel.add(new Option((i+1)+'  '+d.n,i)));
+$('discRows').innerHTML=FILMS.map((f,i)=>`<div class="row" style="margin-bottom:8px"><span class="sw"><i style="background:${f.css}"></i>${f.n}</span>
+ <select id="dm${i}" aria-label="${f.n} metric">${MK.map(k=>`<option value="${k}">${METRICS[k].n}</option>`).join('')}</select>
+ <select id="db${i}" aria-label="${f.n} behaviour"><option value="turn">Turn with error</option><option value="drift">Drift</option><option value="hold">Hold</option></select></div>`).join('');
+$('metricRows').innerHTML=MK.map(k=>`<div class="sl" style="margin-bottom:6px"><label for="m_${k}">${METRICS[k].n}</label><input id="m_${k}" type="range" min="${k==='speed'?0:50}" max="150" value="100"><output id="o_${k}"></output></div>`).join('');
+const val=k=>Math.round(S.m[k]*S.targets[k])+' '+METRICS[k].u;
+function sync(){dsel.value=S.design;$('view').value=S.view;$('backing').checked=S.backing;$('sens').value=S.sens;$('spin').value=S.spin;
+  $('oSens').textContent=S.sens+'° per 1%';$('oSpin').textContent=S.spin+' rpm';$('bRide').setAttribute('aria-pressed',S.ride);$('bStop').setAttribute('aria-pressed',S.stopped);$('bAnim').setAttribute('aria-pressed',S.anim);$('bAnim').textContent=S.anim?'Animation on':'Animation off';
+  S.discs.forEach((d,i)=>{$('dm'+i).value=d.metric;$('db'+i).value=d.mode;});syncM();}
+function syncM(){MK.forEach(k=>{$('m_'+k).value=Math.round(S.m[k]*100);$('o_'+k).textContent=val(k);});}
+dsel.onchange=()=>{S.design=+dsel.value;off.fill(0);att.fill(false);};
+$('view').onchange=e=>{S.view=e.target.value;if(S.view==='window')S.spin=0;sync();};
+$('backing').onchange=e=>S.backing=e.target.checked;
+$('sens').oninput=e=>{S.sens=+e.target.value;sync();};
+$('spin').oninput=e=>{S.spin=+e.target.value;sync();};
+S.discs.forEach((d,i)=>{$('dm'+i).onchange=e=>d.metric=e.target.value;$('db'+i).onchange=e=>{d.mode=e.target.value;off[i]=0;};});
+MK.forEach(k=>$('m_'+k).oninput=e=>{if(live[k])return;S.m[k]=e.target.value/100;S.ride=false;sync();});
+$('bRide').onclick=()=>{S.ride=!S.ride;sync();};
+$('bAnim').onclick=()=>{S.anim=!S.anim;sync();};
+$('bStop').onclick=()=>{S.stopped=!S.stopped;sync();};
+$('bTarget').onclick=()=>{S.ride=false;S.stopped=false;MK.forEach(k=>S.m[k]=1);off.fill(0);sync();};
+
+function step(dt,t){
+  if(S.ride&&S.anim){const c=t%46,sim={power:clamp(1+.2*Math.sin(t*.38)*Math.cos(t*.09)+.015*Math.sin(t*2.1),.5,1.5),hr:clamp(1+.1*Math.sin(t*.38-1.3)+.03*Math.sin(t*.06),.5,1.5),
+    cadence:clamp(1+.13*Math.sin(t*.27+2),.5,1.5),speed:clamp((1+.12*Math.sin(t*.19+.7))*smooth(2.5,6,c)*(1-smooth(38,41.5,c)),0,1.5)};MK.forEach(k=>{if(!live[k])S.m[k]=sim[k];});}
+  if(live.cadence&&performance.now()-lastCrankAt>3000)liveVal.cadence=0;
+  MK.forEach(k=>{if(live[k])S.m[k]=clamp(liveVal[k]/S.targets[k],0,2);});
+  if((S.ride&&S.anim)||anyLive())syncM();
+  const stop=isStopped();
+  if(!stop)base+=S.spin/60*TAU*dt;
+  S.discs.forEach((d,i)=>{const e=(S.m[d.metric]-1)*100;
+    if(d.mode==='turn')off[i]=clamp(e*S.sens,-175,175);
+    else if(d.mode==='drift'){if(Math.abs(e)>5)off[i]+=e*S.sens*dt;else{off[i]=((off[i]+180)%360+360)%360-180;off[i]-=off[i]*Math.min(1,dt*2.5);}}
+    else off[i]=0;});
+  /* each film follows its target while riding; when the bike stops it falls from where it is to the bottom, and rises back when riding resumes */
+  const st=DES[S.design].step*Math.PI/180;
+  for(let i=0;i<3;i++){const tg=stop?Math.PI/2:base-Math.PI/2+i*st+off[i]*Math.PI/180;
+    if(cur[i]===null||!S.anim){cur[i]=tg;att[i]=!stop;continue;}
+    if(stop)att[i]=false;
+    if(att[i]){cur[i]=tg;continue;}
+    const d=wrapRad(tg-cur[i]),cap=(stop?.6:2.2)*dt;
+    cur[i]+=clamp(d*(stop?1.5:3)*dt,-cap,cap);
+    if(!stop&&Math.abs(wrapRad(tg-cur[i]))<.02)att[i]=true;}
+}
+function draw(){
+  const phi=cur.map(c=>c||0);
+  main.clearRect(0,0,460,460);main.fillStyle='#fff';main.beginPath();main.arc(230,230,200,0,TAU);main.fill();
+  paint(main,GM,30,30,FILMS,phi);
+  main.lineWidth=1;main.strokeStyle='rgba(20,30,32,.35)';main.beginPath();main.arc(230,230,200,0,TAU);main.stroke();
+  if(S.view==='hub'){main.fillStyle='#252c2e';main.beginPath();main.arc(230,230,62,0,TAU);main.fill();}
+  if(S.view==='window'){main.fillStyle='#252c2e';main.beginPath();main.arc(230,230,201,0,TAU);main.moveTo(282,112);main.arc(230,112,52,0,TAU,true);main.fill('evenodd');}
+  phi.forEach((p,i)=>tab(main,230,230,214,p,FILMS[i],9));
+  const bad=[];
+  S.discs.forEach((d,i)=>{const c=thumbs[i];c.clearRect(0,0,130,130);c.fillStyle='#fff';c.beginPath();c.arc(65,65,52,0,TAU);c.fill();
+    paint(c,GT,13,13,[FILMS[i]],[phi[i]]);c.lineWidth=1;c.strokeStyle='rgba(20,30,32,.35)';c.beginPath();c.arc(65,65,52,0,TAU);c.stroke();tab(c,65,65,58,phi[i],FILMS[i],5);
+    const e=Math.round((S.m[d.metric]-1)*100), txt=d.mode==='hold'?'held':METRICS[d.metric].n+' '+val(d.metric);
+    if($('l'+i).textContent!==txt)$('l'+i).textContent=txt;
+    if(d.mode!=='hold'&&Math.abs(e)>5)bad.push(`${FILMS[i].n}: ${METRICS[d.metric].n.toLowerCase()} ${Math.abs(e)}% ${e<0?'low':'high'}`);});
+  const el=$('status'), st0=isStopped(), msg=st0?'Bike stopped: films together, black and clear':bad.length?bad.join(' · '):'All in band: films evenly spaced';
+  if(el.textContent!==msg)el.textContent=msg;el.className='status '+(!st0&&bad.length?'off':'on');
+}
+function start(d){if(d&&d.S)Object.assign(S,d.S);sync();
+  if(!S.ride&&!(d&&d.S)){S.m.power=.9;S.m.cadence=1.07;syncM();}
+  let last=performance.now(),t=0;
+  (function frame(now){const dt=S.anim?Math.min(.1,(now-last)/1000):0;last=now;t+=dt;step(dt,t);draw();requestAnimationFrame(frame);})(last);}
+/* targets */
+$('targetRows').innerHTML=MK.map(k=>`<label for="tg_${k}">${METRICS[k].n} (${METRICS[k].u})<input type="number" id="tg_${k}" min="1" max="2000" inputmode="numeric"></label>`).join('');
+MK.forEach(k=>{$('tg_'+k).value=S.targets[k];$('tg_'+k).onchange=e=>{const v=+e.target.value;if(v>0){S.targets[k]=v;sync();}};});
+
+/* live sources */
+let lastCrankAt=0, wake=null, gpsId=null, lastFix=null, prevCrank=null;
+const say=(id,msg)=>{$(id).textContent=msg;};
+async function keepAwake(){try{if('wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null;});}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&anyLive())keepAwake();});
+function wentLive(k){if(!anyLive()){S.ride=false;MK.forEach(j=>S.m[j]=1);}live[k]=true;sync();keepAwake();}
+function hav(a,b){const R=6371000,r=Math.PI/180,dLat=(b.latitude-a.latitude)*r,dLon=(b.longitude-a.longitude)*r,
+  h=Math.sin(dLat/2)**2+Math.cos(a.latitude*r)*Math.cos(b.latitude*r)*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+$('bGps').onclick=()=>{
+  if(gpsId!==null){navigator.geolocation.clearWatch(gpsId);gpsId=null;lastFix=null;live.speed=false;say('sGps','off');sync();return;}
+  if(!navigator.geolocation){say('sGps','location is not available in this browser');return;}
+  say('sGps','waiting for a fix');
+  gpsId=navigator.geolocation.watchPosition(p=>{let v=p.coords.speed;
+    if(v===null||isNaN(v)){v=0;if(lastFix){const dt=(p.timestamp-lastFix.timestamp)/1000;if(dt>0)v=hav(lastFix.coords,p.coords)/dt;}}
+    lastFix=p;const kmh=Math.max(0,v*3.6);
+    if(!live.speed){liveVal.speed=kmh;wentLive('speed');}else liveVal.speed+=(kmh-liveVal.speed)*.5;
+    say('sGps',liveVal.speed.toFixed(1)+' km/h, accuracy ±'+Math.round(p.coords.accuracy)+' m');
+  },e=>{say('sGps',e.code===1?'permission refused: allow location for this site':'no fix yet ('+e.message+')');},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
+};
+async function ble(k,service,char,parse,sid){
+  if(!navigator.bluetooth){say(sid,'Bluetooth needs Chrome on Android over https');return;}
+  try{say(sid,'choose your sensor');
+    const dev=await navigator.bluetooth.requestDevice({filters:[{services:[service]}]});
+    dev.addEventListener('gattserverdisconnected',()=>{live[k]=false;say(sid,'disconnected: tap to reconnect');sync();});
+    const srv=await dev.gatt.connect(),ch=await (await srv.getPrimaryService(service)).getCharacteristic(char);
+    await ch.startNotifications();
+    ch.addEventListener('characteristicvaluechanged',e=>{const v=parse(e.target.value);if(v===null)return;liveVal[k]=v;if(!live[k])wentLive(k);say(sid,(dev.name||'sensor')+': '+Math.round(v)+' '+METRICS[k].u);});
+    say(sid,(dev.name||'sensor')+' connected, waiting for data');
+  }catch(e){say(sid,e.name==='NotFoundError'?'no sensor chosen':'could not connect: '+e.message);}
+}
+$('bHr').onclick=()=>ble('hr','heart_rate','heart_rate_measurement',dv=>(dv.getUint8(0)&1)?dv.getUint16(1,true):dv.getUint8(1),'sHr');
+$('bCad').onclick=()=>ble('cadence','cycling_speed_and_cadence','csc_measurement',dv=>{const f=dv.getUint8(0);let o=1;if(f&1)o+=6;if(!(f&2))return null;
+  const rev=dv.getUint16(o,true),tm=dv.getUint16(o+2,true);let out=null;
+  if(prevCrank){const dr=(rev-prevCrank.rev)&0xffff,dtm=((tm-prevCrank.tm)&0xffff)/1024;if(dr>0&&dtm>0){out=dr/dtm*60;lastCrankAt=performance.now();}}else{out=0;lastCrankAt=performance.now();}
+  prevCrank={rev,tm};return out;},'sCad');
+$('bPow').onclick=()=>ble('power','cycling_power','cycling_power_measurement',dv=>dv.getInt16(2,true),'sPow');
+$('bFull').onclick=()=>{const el=document.querySelector('.stage');const p=document.fullscreenElement?document.exitFullscreen():el.requestFullscreen();if(p&&p.catch)p.catch(()=>{});keepAwake();};
+
+/* remember settings on this phone */
+const KEY='aethr.filmstack.ride.v1';let saved=null;
+try{saved=JSON.parse(localStorage.getItem(KEY));}catch(e){}
+if(saved){['design','view','backing','sens','spin'].forEach(k=>{if(k in saved)S[k]=saved[k];});if(saved.targets)Object.assign(S.targets,saved.targets);if(Array.isArray(saved.discs)&&saved.discs.length===3)S.discs.forEach((d,i)=>Object.assign(d,saved.discs[i]));
+  MK.forEach(k=>$('tg_'+k).value=S.targets[k]);}
+setInterval(()=>{try{localStorage.setItem(KEY,JSON.stringify({design:S.design,view:S.view,backing:S.backing,sens:S.sens,spin:S.spin,targets:S.targets,discs:S.discs}));}catch(e){}},2000);
+start({});
+})();
+</script>
+</body>
+</html>
