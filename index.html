@@ -34,7 +34,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 <div class="wrap">
   <div class="intro">
     <h1>aethr film stack ride</h1>
-    <p class="muted">Three transparent films, each turned by a ride metric. When every metric is on target the films sit evenly spaced and the stack shows its clean pattern. When the bike is stopped the films drop together and the stack goes black and clear. 100% is on target and the band is ±5%.</p>
+    <p class="muted">Three transparent films, each turned by a ride metric. When every metric is on target the films sit evenly spaced and the stack shows its clean pattern. When the bike is stopped the films drop together and the stack goes black and clear. A film only starts to turn once its metric is outside the band.</p>
   </div>
   <div class="cols">
     <div class="stage">
@@ -51,11 +51,21 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 button{font:500 13px var(--body);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 14px;cursor:pointer}
 button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
 .stage:fullscreen{background:var(--bg);padding:12px;justify-content:center;overflow:auto}
-.stage:fullscreen #stack{max-width:min(96vw,calc(100vh - 250px))}
+.stage:fullscreen #stack{max-width:min(96vw,calc(100vh - 290px))}
+.stage:fullscreen .thumbs{display:none}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{border:2px solid var(--line);border-radius:8px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;background:var(--panel)}
+.tile b{font:600 12px var(--display);letter-spacing:.06em;display:flex;align-items:center;gap:6px}
+.tile b i{width:10px;height:10px;border-radius:50%;border:1px solid var(--line)}
+.tile span{font:500 clamp(18px,5.5vw,26px)/1.1 var(--mono);font-variant-numeric:tabular-nums}
+.tile em{font:500 12px var(--mono);font-style:normal;color:var(--muted)}
+.tile.on{border-color:var(--ok)}.tile.on em{color:var(--ok)}
+.tile.off{border-color:var(--warn)}.tile.off em{color:var(--warn)}
 </style>
       <canvas id="stack" width="460" height="460" aria-label="The three films stacked"></canvas>
       <div class="status" id="status"></div>
-      <div class="btns"><button id="bAnim" aria-pressed="true">Animation on</button><button id="bRide" aria-pressed="true">Simulated ride</button><button id="bStop" aria-pressed="false">Bike stopped</button><button id="bTarget">On target</button><button id="bFull">Ride view</button></div>
+      <div class="btns"><button id="bAnim" aria-pressed="true">Animation on</button><button id="bRide" aria-pressed="true">Simulated ride</button><button id="bStop" aria-pressed="false">Bike stopped</button><button id="bTarget">On target</button><button id="bNow">Set targets to now</button><button id="bMode">Display: films</button><button id="bFull">Ride view</button></div>
+      <div class="tiles" id="tiles"></div>
       <div class="thumbs">
         <div class="thumb"><canvas id="t0" width="130" height="130"></canvas><span id="l0"></span></div>
         <div class="thumb"><canvas id="t1" width="130" height="130"></canvas><span id="l1"></span></div>
@@ -88,12 +98,16 @@ input[type=number]{font:14px var(--mono);color:var(--fg);background:var(--panel)
         <label class="check"><input type="checkbox" id="backing"> Over a white backing (light passes through twice, so colours are denser)</label>
       </div>
       <div class="group">
+        <h2>Display</h2>
+        <p class="note">The Display button under the disc steps through four ways of showing the same metrics. <b>Films</b> is the full stack, with a letter on each tab for its metric. <b>One metric</b> drives the whole stack from a single metric, named in the hub; tap the disc to change which. <b>Wedges</b> gives each metric a third of the disc to fill out to the dark target line. <b>Spots</b> shows three patches: blue when low, white on target, red when high.</p>
+      </div>
+      <div class="group">
         <h2>Live sources</h2>
         <div class="src"><button id="bGps">GPS speed</button><span id="sGps">off</span></div>
         <div class="src"><button id="bHr">Heart rate sensor</button><span id="sHr">off</span></div>
         <div class="src"><button id="bCad">Cadence sensor</button><span id="sCad">off</span></div>
         <div class="src"><button id="bPow">Power meter</button><span id="sPow">off</span></div>
-        <p class="note">When the first live source connects, the simulated ride switches off and the other metrics sit on target until they get a source of their own. Set any film without a live metric to Hold. The films drop to the bottom below 2 km/h.</p>
+        <p class="note">Ride steadily at the effort you want to hold, then press Set targets to now: the current speed, cadence and heart rate become the targets, and the display shows a clean pattern at that effort. When the first live source connects, the simulated ride switches off and the other metrics sit on target until they get a source of their own. Set any film without a live metric to Hold. The films drop to the bottom below 2 km/h.</p>
       </div>
       <div class="group">
         <h2>Targets</h2>
@@ -110,9 +124,12 @@ input[type=number]{font:14px var(--mono);color:var(--fg);background:var(--panel)
       </div>
       <div class="group">
         <h2>Motion</h2>
-        <div class="sl"><label for="sens">Sensitivity</label><input id="sens" type="range" min="1" max="12" step="0.5" value="4"><output id="oSens"></output></div>
+        <div class="sl"><label for="sens">Sensitivity</label><input id="sens" type="range" min="0.5" max="12" step="0.5" value="2"><output id="oSens"></output></div>
+        <div class="sl"><label for="band">Band</label><input id="band" type="range" min="2" max="30" step="1" value="10"><output id="oBand"></output></div>
+        <div class="sl"><label for="mxt">Most turn</label><input id="mxt" type="range" min="20" max="175" step="5" value="90"><output id="oMxt"></output></div>
+        <div class="sl"><label for="smo">Smoothing</label><input id="smo" type="range" min="0" max="10" step="0.5" value="4"><output id="oSmo"></output></div>
         <div class="sl"><label for="spin">Stack spin</label><input id="spin" type="range" min="0" max="20" step="1" value="3"><output id="oSpin"></output></div>
-        <p class="note">Ride view fills the screen with the stack and keeps the screen awake. The simulated ride starts from a standstill, rides for about 35 seconds, then stops, and repeats. Dragging speed to 0 or pressing Bike stopped does the same by hand. Sensitivity is degrees of turn for each 1% off target. Stack spin turns all three films together and does not change the mix. In the window view it is set to 0, because spinning the stack would sweep every colour past the window.</p>
+        <p class="note">Band is how far a metric can stray from its target before its film moves at all. Most turn limits how far any film can rotate, so the pattern shifts without scrambling. Smoothing is how many seconds the display takes to follow a change, so a sudden drop sinks gradually; the number tiles always show the live value. Ride view fills the screen with the stack and keeps the screen awake. The simulated ride starts from a standstill, rides for about 35 seconds, then stops, and repeats. Dragging speed to 0 or pressing Bike stopped does the same by hand. Sensitivity is degrees of turn for each 1% off target. Stack spin turns all three films together and does not change the mix. In the window view it is set to 0, because spinning the stack would sweep every colour past the window.</p>
       </div>
       <p class="note">Colours assume ideal inks. Printed film will be less saturated, and the black will be nearer dark brown.</p>
     </div>
@@ -144,7 +161,7 @@ DES.forEach(d=>{d.lut=new Float32Array(NT*NR);for(let ri=0;ri<NR;ri++)for(let ti
 const FILMS=[{n:'Cyan',ink:[0,.68,.94],css:'#00aeef'},{n:'Magenta',ink:[.93,0,.55],css:'#ec008c'},{n:'Yellow',ink:[1,.95,0],css:'#fff200'}];
 const METRICS={power:{n:'Power',t:250,u:'W'},hr:{n:'Heart rate',t:150,u:'bpm'},cadence:{n:'Cadence',t:90,u:'rpm'},speed:{n:'Speed',t:30,u:'km/h'}};
 const MK=Object.keys(METRICS);
-const S={targets:{power:250,hr:150,cadence:90,speed:30},anim:!matchMedia('(prefers-reduced-motion: reduce)').matches,stopped:false,view:'disc',design:0,backing:false,sens:4,spin:3,ride:!matchMedia('(prefers-reduced-motion: reduce)').matches,
+const S={display:'films',focus:'cadence',smooth:4,band:10,maxTurn:90,targets:{power:250,hr:150,cadence:90,speed:30},anim:!matchMedia('(prefers-reduced-motion: reduce)').matches,stopped:false,view:'disc',design:0,backing:false,sens:2,spin:3,ride:!matchMedia('(prefers-reduced-motion: reduce)').matches,
   m:{power:1,hr:1,cadence:1,speed:1},discs:[{metric:'power',mode:'turn'},{metric:'hr',mode:'turn'},{metric:'cadence',mode:'turn'}]};
 const off=[0,0,0], cur=[null,null,null], att=[true,true,true]; let base=0;
 const wrapRad=a=>{a%=TAU;if(a>Math.PI)a-=TAU;if(a<-Math.PI)a+=TAU;return a;};
@@ -152,6 +169,9 @@ const smooth=(a,b,x)=>{const u=clamp((x-a)/(b-a),0,1);return u*u*(3-2*u);};
 const isStopped=()=>S.stopped||S.m.speed*S.targets.speed<2;
 const live={power:false,hr:false,cadence:false,speed:false}, liveVal={power:0,hr:0,cadence:0,speed:0};
 const anyLive=()=>MK.some(k=>live[k]);
+const Dm={power:1,hr:1,cadence:1,speed:1};   /* smoothed metrics: what the display follows */
+const MODES=['films','one','wedges','spots'], MODE_N={films:'films',one:'one metric',wedges:'wedges',spots:'spots'};
+const AB={power:'PWR',hr:'HR',cadence:'CAD',speed:'SPD'}, WCOL=['#00aeef','#ec008c','#f2c200'];
 
 function geom(n){const c=(n-1)/2,R=n/2-1,idx=[],t=[],r=[],a=[];
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){const dx=x-c,dy=y-c,d=Math.hypot(dx,dy);if(d>R+1)continue;
@@ -179,7 +199,7 @@ $('discRows').innerHTML=FILMS.map((f,i)=>`<div class="row" style="margin-bottom:
 $('metricRows').innerHTML=MK.map(k=>`<div class="sl" style="margin-bottom:6px"><label for="m_${k}">${METRICS[k].n}</label><input id="m_${k}" type="range" min="${k==='speed'?0:50}" max="150" value="100"><output id="o_${k}"></output></div>`).join('');
 const val=k=>Math.round(S.m[k]*S.targets[k])+' '+METRICS[k].u;
 function sync(){dsel.value=S.design;$('view').value=S.view;$('backing').checked=S.backing;$('sens').value=S.sens;$('spin').value=S.spin;
-  $('oSens').textContent=S.sens+'° per 1%';$('oSpin').textContent=S.spin+' rpm';$('bRide').setAttribute('aria-pressed',S.ride);$('bStop').setAttribute('aria-pressed',S.stopped);$('bAnim').setAttribute('aria-pressed',S.anim);$('bAnim').textContent=S.anim?'Animation on':'Animation off';
+  $('oSens').textContent=S.sens+'° per 1%';$('band').value=S.band;$('oBand').textContent='±'+S.band+'%';$('mxt').value=S.maxTurn;$('oMxt').textContent=S.maxTurn+'°';$('smo').value=S.smooth;$('oSmo').textContent=S.smooth+' s';$('bMode').textContent='Display: '+MODE_N[S.display];$('oSpin').textContent=S.spin+' rpm';$('bRide').setAttribute('aria-pressed',S.ride);$('bStop').setAttribute('aria-pressed',S.stopped);$('bAnim').setAttribute('aria-pressed',S.anim);$('bAnim').textContent=S.anim?'Animation on':'Animation off';
   S.discs.forEach((d,i)=>{$('dm'+i).value=d.metric;$('db'+i).value=d.mode;});syncM();}
 function syncM(){MK.forEach(k=>{$('m_'+k).value=Math.round(S.m[k]*100);$('o_'+k).textContent=val(k);});}
 dsel.onchange=()=>{S.design=+dsel.value;off.fill(0);att.fill(false);};
@@ -187,6 +207,14 @@ $('view').onchange=e=>{S.view=e.target.value;if(S.view==='window')S.spin=0;sync(
 $('backing').onchange=e=>S.backing=e.target.checked;
 $('sens').oninput=e=>{S.sens=+e.target.value;sync();};
 $('spin').oninput=e=>{S.spin=+e.target.value;sync();};
+$('smo').oninput=e=>{S.smooth=+e.target.value;sync();};
+$('band').oninput=e=>{S.band=+e.target.value;sync();};
+$('mxt').oninput=e=>{S.maxTurn=+e.target.value;sync();};
+const past=e=>Math.sign(e)*Math.max(0,Math.abs(e)-S.band);   /* error beyond the band */
+$('bNow').onclick=()=>{MK.forEach(k=>{const v=Math.round(Dm[k]*S.targets[k]);if(v>0&&(live[k]||!anyLive())){S.targets[k]=v;$('tg_'+k).value=v;if(!live[k])S.m[k]=1;Dm[k]=1;}});off.fill(0);sync();};
+$('bMode').onclick=()=>{S.display=MODES[(MODES.indexOf(S.display)+1)%MODES.length];att.fill(false);sync();};
+$('stack').onclick=()=>{if(S.display!=='one')return;const ms=[...new Set(S.discs.map(d=>d.metric))];S.focus=ms[(ms.indexOf(S.focus)+1)%ms.length];};
+$('tiles').innerHTML=FILMS.map((f,i)=>`<div class="tile" id="tile${i}"><b><i style="background:${f.css}"></i><u style="text-decoration:none"></u></b><span></span><em></em></div>`).join('');
 S.discs.forEach((d,i)=>{$('dm'+i).onchange=e=>d.metric=e.target.value;$('db'+i).onchange=e=>{d.mode=e.target.value;off[i]=0;};});
 MK.forEach(k=>$('m_'+k).oninput=e=>{if(live[k])return;S.m[k]=e.target.value/100;S.ride=false;sync();});
 $('bRide').onclick=()=>{S.ride=!S.ride;sync();};
@@ -197,14 +225,16 @@ $('bTarget').onclick=()=>{S.ride=false;S.stopped=false;MK.forEach(k=>S.m[k]=1);o
 function step(dt,t){
   if(S.ride&&S.anim){const c=t%46,sim={power:clamp(1+.2*Math.sin(t*.38)*Math.cos(t*.09)+.015*Math.sin(t*2.1),.5,1.5),hr:clamp(1+.1*Math.sin(t*.38-1.3)+.03*Math.sin(t*.06),.5,1.5),
     cadence:clamp(1+.13*Math.sin(t*.27+2),.5,1.5),speed:clamp((1+.12*Math.sin(t*.19+.7))*smooth(2.5,6,c)*(1-smooth(38,41.5,c)),0,1.5)};MK.forEach(k=>{if(!live[k])S.m[k]=sim[k];});}
-  if(live.cadence&&performance.now()-lastCrankAt>3000)liveVal.cadence=0;
+  if(live.cadence){const since=(performance.now()-lastCrankAt)/1000;if(since>6)liveVal.cadence=0;else if(since>1.5)liveVal.cadence=Math.min(liveVal.cadence,60/since);}
   MK.forEach(k=>{if(live[k])S.m[k]=clamp(liveVal[k]/S.targets[k],0,2);});
   if((S.ride&&S.anim)||anyLive())syncM();
+  {const a=S.anim&&S.smooth>0?1-Math.exp(-dt/S.smooth):1;MK.forEach(k=>{Dm[k]+=(S.m[k]-Dm[k])*a;});}
   const stop=isStopped();
   if(!stop)base+=S.spin/60*TAU*dt;
-  S.discs.forEach((d,i)=>{const e=(S.m[d.metric]-1)*100;
-    if(d.mode==='turn')off[i]=clamp(e*S.sens,-175,175);
-    else if(d.mode==='drift'){if(Math.abs(e)>5)off[i]+=e*S.sens*dt;else{off[i]=((off[i]+180)%360+360)%360-180;off[i]-=off[i]*Math.min(1,dt*2.5);}}
+  S.discs.forEach((d,i)=>{const e=(Dm[d.metric]-1)*100;
+    if(S.display==='one'){off[i]=clamp((1-i)*past((Dm[S.focus]-1)*100)*S.sens,-S.maxTurn,S.maxTurn);return;}
+    if(d.mode==='turn')off[i]=clamp(past(e)*S.sens,-S.maxTurn,S.maxTurn);
+    else if(d.mode==='drift'){if(Math.abs(e)>S.band)off[i]+=past(e)*S.sens*dt;else{off[i]=((off[i]+180)%360+360)%360-180;off[i]-=off[i]*Math.min(1,dt*2.5);}}
     else off[i]=0;});
   /* each film follows its target while riding; when the bike stops it falls from where it is to the bottom, and rises back when riding resumes */
   const st=DES[S.design].step*Math.PI/180;
@@ -216,20 +246,50 @@ function step(dt,t){
     cur[i]+=clamp(d*(stop?1.5:3)*dt,-cap,cap);
     if(!stop&&Math.abs(wrapRad(tg-cur[i]))<.02)att[i]=true;}
 }
+function drawAlt(){
+  const cx=230,cy=230,R=200;main.textAlign='center';main.textBaseline='middle';
+  if(S.display==='wedges'){const r0=R/1.5;
+    main.fillStyle='#fff';main.beginPath();main.arc(cx,cy,R,0,TAU);main.fill();
+    S.discs.forEach((d,i)=>{const m=clamp(Dm[d.metric],0,1.5),a0=-Math.PI/2+i*TAU/3-Math.PI/3,a1=a0+TAU/3,ok=Math.abs(m-1)<=S.band/100;
+      main.globalAlpha=ok?1:.55;main.fillStyle=WCOL[i];main.beginPath();main.moveTo(cx,cy);main.arc(cx,cy,Math.max(2,R*m/1.5),a0,a1);main.closePath();main.fill();main.globalAlpha=1;});
+    main.strokeStyle='rgba(27,34,36,.13)';main.lineWidth=R*(2*S.band/100)/1.5;main.beginPath();main.arc(cx,cy,r0,0,TAU);main.stroke();
+    main.strokeStyle='#1b2224';main.lineWidth=4;main.beginPath();main.arc(cx,cy,r0,0,TAU);main.stroke();
+    main.strokeStyle='#fff';main.lineWidth=5;for(let i=0;i<3;i++){const a=-Math.PI/2+i*TAU/3-Math.PI/3;main.beginPath();main.moveTo(cx,cy);main.lineTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R);main.stroke();}
+    main.lineWidth=1;main.strokeStyle='rgba(20,30,32,.35)';main.beginPath();main.arc(cx,cy,R,0,TAU);main.stroke();
+    main.fillStyle='#10181a';main.font='600 21px sans-serif';
+    S.discs.forEach((d,i)=>{const a=-Math.PI/2+i*TAU/3,e=(Dm[d.metric]-1)*100;main.fillText(AB[d.metric]+(e<-S.band?' \u25BC':e>S.band?' \u25B2':''),cx+Math.cos(a)*172,cy+Math.sin(a)*172);});
+  }else{
+    S.discs.forEach((d,i)=>{const a=-Math.PI/2+i*TAU/3,x=cx+Math.cos(a)*112,y=cy+Math.sin(a)*112,e=Dm[d.metric]-1,ok=Math.abs(e)<=S.band/100,t=ok?0:.25+.75*clamp((Math.abs(e)-S.band/100)/.25,0,1);
+      const c=e<0?[20,100,210]:[224,42,31],mix=c.map(v=>Math.round(255+(v-255)*t));
+      main.fillStyle=`rgb(${mix})`;main.beginPath();main.arc(x,y,90,0,TAU);main.fill();
+      main.lineWidth=ok?9:3;main.strokeStyle=ok?'#1d9a5b':'#1b2224';main.stroke();
+      main.fillStyle=t>.55?'#fff':'#10181a';main.font='600 24px sans-serif';main.fillText(AB[d.metric]+(ok?'':e<0?' \u25BC':' \u25B2'),x,y-16);
+      main.font='500 30px sans-serif';main.fillText(String(Math.round(S.m[d.metric]*S.targets[d.metric])),x,y+20);});
+  }
+}
 function draw(){
   const phi=cur.map(c=>c||0);
-  main.clearRect(0,0,460,460);main.fillStyle='#fff';main.beginPath();main.arc(230,230,200,0,TAU);main.fill();
+  main.clearRect(0,0,460,460);
+  if(S.display==='wedges'||S.display==='spots')drawAlt();else{
+  main.fillStyle='#fff';main.beginPath();main.arc(230,230,200,0,TAU);main.fill();
   paint(main,GM,30,30,FILMS,phi);
   main.lineWidth=1;main.strokeStyle='rgba(20,30,32,.35)';main.beginPath();main.arc(230,230,200,0,TAU);main.stroke();
   if(S.view==='hub'){main.fillStyle='#252c2e';main.beginPath();main.arc(230,230,62,0,TAU);main.fill();}
   if(S.view==='window'){main.fillStyle='#252c2e';main.beginPath();main.arc(230,230,201,0,TAU);main.moveTo(282,112);main.arc(230,112,52,0,TAU,true);main.fill('evenodd');}
-  phi.forEach((p,i)=>tab(main,230,230,214,p,FILMS[i],9));
+  main.textAlign='center';main.textBaseline='middle';
+  phi.forEach((p,i)=>{tab(main,230,230,214,p,FILMS[i],13);if(S.display==='films'&&S.discs[i].mode!=='hold'){main.fillStyle='#10181a';main.font='600 14px sans-serif';main.fillText(AB[S.discs[i].metric][0],230+Math.cos(p)*214,230+Math.sin(p)*214+1);}});
+  if(S.display==='one'){const e=(Dm[S.focus]-1)*100;main.fillStyle='#fff';main.beginPath();main.arc(230,230,60,0,TAU);main.fill();main.lineWidth=3;main.strokeStyle='#1b2224';main.stroke();
+    main.fillStyle='#10181a';main.font='600 26px sans-serif';main.fillText(AB[S.focus],230,220);main.font='500 17px sans-serif';main.fillText(e<-S.band?'\u25BC low':e>S.band?'\u25B2 high':'on target',230,248);}
+  }
   const bad=[];
   S.discs.forEach((d,i)=>{const c=thumbs[i];c.clearRect(0,0,130,130);c.fillStyle='#fff';c.beginPath();c.arc(65,65,52,0,TAU);c.fill();
     paint(c,GT,13,13,[FILMS[i]],[phi[i]]);c.lineWidth=1;c.strokeStyle='rgba(20,30,32,.35)';c.beginPath();c.arc(65,65,52,0,TAU);c.stroke();tab(c,65,65,58,phi[i],FILMS[i],5);
-    const e=Math.round((S.m[d.metric]-1)*100), txt=d.mode==='hold'?'held':METRICS[d.metric].n+' '+val(d.metric);
+    const e=Math.round((Dm[d.metric]-1)*100), txt=d.mode==='hold'?'held':METRICS[d.metric].n+' '+val(d.metric);
     if($('l'+i).textContent!==txt)$('l'+i).textContent=txt;
-    if(d.mode!=='hold'&&Math.abs(e)>5)bad.push(`${FILMS[i].n}: ${METRICS[d.metric].n.toLowerCase()} ${Math.abs(e)}% ${e<0?'low':'high'}`);});
+    if(d.mode!=='hold'&&Math.abs(e)>S.band)bad.push(`${FILMS[i].n}: ${METRICS[d.metric].n.toLowerCase()} ${Math.abs(e)}% ${e<0?'low':'high'}`);});
+  S.discs.forEach((d,i)=>{const tl=$('tile'+i),e=Math.round((Dm[d.metric]-1)*100),ok=Math.abs(e)<=S.band,k=tl.children;
+    const a=AB[d.metric],v=val(d.metric),st=ok?'on target':(e<0?'\u25BC ':'\u25B2 ')+Math.abs(e)+'% '+(e<0?'low':'high');
+    if(k[0].lastChild.textContent!==a)k[0].lastChild.textContent=a;if(k[1].textContent!==v)k[1].textContent=v;if(k[2].textContent!==st)k[2].textContent=st;tl.className='tile '+(ok?'on':'off');});
   const el=$('status'), st0=isStopped(), msg=st0?'Bike stopped: films together, black and clear':bad.length?bad.join(' · '):'All in band: films evenly spaced';
   if(el.textContent!==msg)el.textContent=msg;el.className='status '+(!st0&&bad.length?'off':'on');
 }
@@ -282,9 +342,9 @@ $('bFull').onclick=()=>{const el=document.querySelector('.stage');const p=docume
 /* remember settings on this phone */
 const KEY='aethr.filmstack.ride.v1';let saved=null;
 try{saved=JSON.parse(localStorage.getItem(KEY));}catch(e){}
-if(saved){['design','view','backing','sens','spin'].forEach(k=>{if(k in saved)S[k]=saved[k];});if(saved.targets)Object.assign(S.targets,saved.targets);if(Array.isArray(saved.discs)&&saved.discs.length===3)S.discs.forEach((d,i)=>Object.assign(d,saved.discs[i]));
+if(saved){['design','view','backing','sens','spin','display','focus','smooth','band','maxTurn'].forEach(k=>{if(k in saved)S[k]=saved[k];});if(!('band' in saved))S.sens=2;if(saved.targets)Object.assign(S.targets,saved.targets);if(Array.isArray(saved.discs)&&saved.discs.length===3)S.discs.forEach((d,i)=>Object.assign(d,saved.discs[i]));
   MK.forEach(k=>$('tg_'+k).value=S.targets[k]);}
-setInterval(()=>{try{localStorage.setItem(KEY,JSON.stringify({design:S.design,view:S.view,backing:S.backing,sens:S.sens,spin:S.spin,targets:S.targets,discs:S.discs}));}catch(e){}},2000);
+setInterval(()=>{try{localStorage.setItem(KEY,JSON.stringify({band:S.band,maxTurn:S.maxTurn,display:S.display,focus:S.focus,smooth:S.smooth,design:S.design,view:S.view,backing:S.backing,sens:S.sens,spin:S.spin,targets:S.targets,discs:S.discs}));}catch(e){}},2000);
 start({});
 })();
 </script>
