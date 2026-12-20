@@ -115,8 +115,15 @@ input[type=number]{font:14px var(--mono);color:var(--fg);background:var(--panel)
       </div>
       <div class="group">
         <h2>What turns each film</h2>
+        <div class="src"><button id="bPreset">Effort dial preset</button><span>heart rate slides along the bottom; speed and cadence rise to red</span></div>
         <div id="discRows"></div>
-        <p class="note"><b>Turn with error</b> sets the film's angle by how far off target the metric is. <b>Drift</b> keeps the film creeping round while the metric is out of band and brings it home when it is back in. <b>Hold</b> keeps it fixed.</p>
+        <label class="check"><input type="checkbox" id="rot"> Turn the arrangement half a turn, so the first film sits at the bottom</label>
+        <p class="note"><b>Turn with error</b> sets the film's angle by how far off target the metric is. <b>Rise to the top</b> moves the film towards the top of the dial as its metric climbs above target and away from it as the metric falls, so two rising films meet at the top. <b>Slide over a range</b> ignores the target and places the film by where the metric sits between the low and high values set under Ranges. <b>Drift</b> keeps the film creeping round while the metric is out of band and brings it home when it is back in. <b>Hold</b> keeps it fixed.</p>
+      </div>
+      <div class="group">
+        <h2>Ranges</h2>
+        <div id="rangeRows" class="tgs"></div>
+        <p class="note">Low and high for films set to Slide over a range. For heart rate, use the bottom of your easy zone and your maximum.</p>
       </div>
       <div class="group">
         <h2>Ride metrics</h2>
@@ -126,10 +133,11 @@ input[type=number]{font:14px var(--mono);color:var(--fg);background:var(--panel)
         <h2>Motion</h2>
         <div class="sl"><label for="sens">Sensitivity</label><input id="sens" type="range" min="0.5" max="12" step="0.5" value="2"><output id="oSens"></output></div>
         <div class="sl"><label for="band">Band</label><input id="band" type="range" min="2" max="30" step="1" value="10"><output id="oBand"></output></div>
+        <div class="sl"><label for="rise">Full rise at</label><input id="rise" type="range" min="5" max="50" step="1" value="20"><output id="oRise"></output></div>
         <div class="sl"><label for="mxt">Most turn</label><input id="mxt" type="range" min="20" max="175" step="5" value="90"><output id="oMxt"></output></div>
         <div class="sl"><label for="smo">Smoothing</label><input id="smo" type="range" min="0" max="10" step="0.5" value="4"><output id="oSmo"></output></div>
         <div class="sl"><label for="spin">Stack spin</label><input id="spin" type="range" min="0" max="20" step="1" value="3"><output id="oSpin"></output></div>
-        <p class="note">Band is how far a metric can stray from its target before its film moves at all. Most turn limits how far any film can rotate, so the pattern shifts without scrambling. Smoothing is how many seconds the display takes to follow a change, so a sudden drop sinks gradually; the number tiles always show the live value. Ride view fills the screen with the stack and keeps the screen awake. The simulated ride starts from a standstill, rides for about 35 seconds, then stops, and repeats. Dragging speed to 0 or pressing Bike stopped does the same by hand. Sensitivity is degrees of turn for each 1% off target. Stack spin turns all three films together and does not change the mix. In the window view it is set to 0, because spinning the stack would sweep every colour past the window.</p>
+        <p class="note">Band is how far a metric can stray from its target before its film moves at all. Full rise at is how far past the band a metric has to go for a rising film to reach the top. Most turn limits how far any film can rotate, so the pattern shifts without scrambling. Smoothing is how many seconds the display takes to follow a change, so a sudden drop sinks gradually; the number tiles always show the live value. Ride view fills the screen with the stack and keeps the screen awake. The simulated ride starts from a standstill, rides for about 35 seconds, then stops, and repeats. Dragging speed to 0 or pressing Bike stopped does the same by hand. Sensitivity is degrees of turn for each 1% off target. Stack spin turns all three films together and does not change the mix. In the window view it is set to 0, because spinning the stack would sweep every colour past the window.</p>
       </div>
       <p class="note">Colours assume ideal inks. Printed film will be less saturated, and the black will be nearer dark brown.</p>
     </div>
@@ -161,7 +169,7 @@ DES.forEach(d=>{d.lut=new Float32Array(NT*NR);for(let ri=0;ri<NR;ri++)for(let ti
 const FILMS=[{n:'Cyan',ink:[0,.68,.94],css:'#00aeef'},{n:'Magenta',ink:[.93,0,.55],css:'#ec008c'},{n:'Yellow',ink:[1,.95,0],css:'#fff200'}];
 const METRICS={power:{n:'Power',t:250,u:'W'},hr:{n:'Heart rate',t:150,u:'bpm'},cadence:{n:'Cadence',t:90,u:'rpm'},speed:{n:'Speed',t:30,u:'km/h'}};
 const MK=Object.keys(METRICS);
-const S={display:'films',focus:'cadence',smooth:4,band:10,maxTurn:90,targets:{power:250,hr:150,cadence:90,speed:30},anim:!matchMedia('(prefers-reduced-motion: reduce)').matches,stopped:false,view:'disc',design:0,backing:false,sens:2,spin:3,ride:!matchMedia('(prefers-reduced-motion: reduce)').matches,
+const S={rot:0,rise:20,ranges:{power:{lo:100,hi:350},hr:{lo:90,hi:180},cadence:{lo:60,hi:110},speed:{lo:10,hi:45}},display:'films',focus:'cadence',smooth:4,band:10,maxTurn:90,targets:{power:250,hr:150,cadence:90,speed:30},anim:!matchMedia('(prefers-reduced-motion: reduce)').matches,stopped:false,view:'disc',design:0,backing:false,sens:2,spin:3,ride:!matchMedia('(prefers-reduced-motion: reduce)').matches,
   m:{power:1,hr:1,cadence:1,speed:1},discs:[{metric:'power',mode:'turn'},{metric:'hr',mode:'turn'},{metric:'cadence',mode:'turn'}]};
 const off=[0,0,0], cur=[null,null,null], att=[true,true,true]; let base=0;
 const wrapRad=a=>{a%=TAU;if(a>Math.PI)a-=TAU;if(a<-Math.PI)a+=TAU;return a;};
@@ -195,11 +203,11 @@ const thumbs=[0,1,2].map(i=>$('t'+i).getContext('2d'));
 const dsel=$('design');DES.forEach((d,i)=>dsel.add(new Option((i+1)+'  '+d.n,i)));
 $('discRows').innerHTML=FILMS.map((f,i)=>`<div class="row" style="margin-bottom:8px"><span class="sw"><i style="background:${f.css}"></i>${f.n}</span>
  <select id="dm${i}" aria-label="${f.n} metric">${MK.map(k=>`<option value="${k}">${METRICS[k].n}</option>`).join('')}</select>
- <select id="db${i}" aria-label="${f.n} behaviour"><option value="turn">Turn with error</option><option value="drift">Drift</option><option value="hold">Hold</option></select></div>`).join('');
+ <select id="db${i}" aria-label="${f.n} behaviour"><option value="turn">Turn with error</option><option value="rise">Rise to the top</option><option value="range">Slide over a range</option><option value="drift">Drift</option><option value="hold">Hold</option></select></div>`).join('');
 $('metricRows').innerHTML=MK.map(k=>`<div class="sl" style="margin-bottom:6px"><label for="m_${k}">${METRICS[k].n}</label><input id="m_${k}" type="range" min="${k==='speed'?0:50}" max="150" value="100"><output id="o_${k}"></output></div>`).join('');
 const val=k=>Math.round(S.m[k]*S.targets[k])+' '+METRICS[k].u;
 function sync(){dsel.value=S.design;$('view').value=S.view;$('backing').checked=S.backing;$('sens').value=S.sens;$('spin').value=S.spin;
-  $('oSens').textContent=S.sens+'° per 1%';$('band').value=S.band;$('oBand').textContent='±'+S.band+'%';$('mxt').value=S.maxTurn;$('oMxt').textContent=S.maxTurn+'°';$('smo').value=S.smooth;$('oSmo').textContent=S.smooth+' s';$('bMode').textContent='Display: '+MODE_N[S.display];$('oSpin').textContent=S.spin+' rpm';$('bRide').setAttribute('aria-pressed',S.ride);$('bStop').setAttribute('aria-pressed',S.stopped);$('bAnim').setAttribute('aria-pressed',S.anim);$('bAnim').textContent=S.anim?'Animation on':'Animation off';
+  $('oSens').textContent=S.sens+'° per 1%';$('rot').checked=S.rot===180;$('rise').value=S.rise;$('oRise').textContent='+'+S.rise+'%';MK.forEach(k=>{$('rl_'+k).value=S.ranges[k].lo;$('rh_'+k).value=S.ranges[k].hi;});$('band').value=S.band;$('oBand').textContent='±'+S.band+'%';$('mxt').value=S.maxTurn;$('oMxt').textContent=S.maxTurn+'°';$('smo').value=S.smooth;$('oSmo').textContent=S.smooth+' s';$('bMode').textContent='Display: '+MODE_N[S.display];$('oSpin').textContent=S.spin+' rpm';$('bRide').setAttribute('aria-pressed',S.ride);$('bStop').setAttribute('aria-pressed',S.stopped);$('bAnim').setAttribute('aria-pressed',S.anim);$('bAnim').textContent=S.anim?'Animation on':'Animation off';
   S.discs.forEach((d,i)=>{$('dm'+i).value=d.metric;$('db'+i).value=d.mode;});syncM();}
 function syncM(){MK.forEach(k=>{$('m_'+k).value=Math.round(S.m[k]*100);$('o_'+k).textContent=val(k);});}
 dsel.onchange=()=>{S.design=+dsel.value;off.fill(0);att.fill(false);};
@@ -208,12 +216,19 @@ $('backing').onchange=e=>S.backing=e.target.checked;
 $('sens').oninput=e=>{S.sens=+e.target.value;sync();};
 $('spin').oninput=e=>{S.spin=+e.target.value;sync();};
 $('smo').oninput=e=>{S.smooth=+e.target.value;sync();};
+$('rise').oninput=e=>{S.rise=+e.target.value;sync();};
+$('rot').onchange=e=>{S.rot=e.target.checked?180:0;att.fill(false);};
+$('bPreset').onclick=()=>{S.design=6;S.display='films';S.view='disc';S.spin=0;S.rot=180;
+  Object.assign(S.discs[0],{metric:'hr',mode:'range'});Object.assign(S.discs[1],{metric:'speed',mode:'rise'});Object.assign(S.discs[2],{metric:'cadence',mode:'rise'});off.fill(0);att.fill(false);sync();};
 $('band').oninput=e=>{S.band=+e.target.value;sync();};
 $('mxt').oninput=e=>{S.maxTurn=+e.target.value;sync();};
 const past=e=>Math.sign(e)*Math.max(0,Math.abs(e)-S.band);   /* error beyond the band */
 $('bNow').onclick=()=>{MK.forEach(k=>{const v=Math.round(Dm[k]*S.targets[k]);if(v>0&&(live[k]||!anyLive())){S.targets[k]=v;$('tg_'+k).value=v;if(!live[k])S.m[k]=1;Dm[k]=1;}});off.fill(0);sync();};
 $('bMode').onclick=()=>{S.display=MODES[(MODES.indexOf(S.display)+1)%MODES.length];att.fill(false);sync();};
 $('stack').onclick=()=>{if(S.display!=='one')return;const ms=[...new Set(S.discs.map(d=>d.metric))];S.focus=ms[(ms.indexOf(S.focus)+1)%ms.length];};
+$('rangeRows').innerHTML=MK.map(k=>`<label for="rl_${k}">${METRICS[k].n} low<input type="number" id="rl_${k}" min="0" max="2000" inputmode="numeric"></label><label for="rh_${k}">${METRICS[k].n} high<input type="number" id="rh_${k}" min="1" max="2000" inputmode="numeric"></label>`).join('');
+MK.forEach(k=>{$('rl_'+k).onchange=e=>{S.ranges[k].lo=+e.target.value;};$('rh_'+k).onchange=e=>{S.ranges[k].hi=+e.target.value;};});
+const rangeFrac=k=>{const r=S.ranges[k];return clamp((Dm[k]*S.targets[k]-r.lo)/Math.max(1,r.hi-r.lo),0,1);};
 $('tiles').innerHTML=FILMS.map((f,i)=>`<div class="tile" id="tile${i}"><b><i style="background:${f.css}"></i><u style="text-decoration:none"></u></b><span></span><em></em></div>`).join('');
 S.discs.forEach((d,i)=>{$('dm'+i).onchange=e=>d.metric=e.target.value;$('db'+i).onchange=e=>{d.mode=e.target.value;off[i]=0;};});
 MK.forEach(k=>$('m_'+k).oninput=e=>{if(live[k])return;S.m[k]=e.target.value/100;S.ride=false;sync();});
@@ -235,10 +250,12 @@ function step(dt,t){
     if(S.display==='one'){off[i]=clamp((1-i)*past((Dm[S.focus]-1)*100)*S.sens,-S.maxTurn,S.maxTurn);return;}
     if(d.mode==='turn')off[i]=clamp(past(e)*S.sens,-S.maxTurn,S.maxTurn);
     else if(d.mode==='drift'){if(Math.abs(e)>S.band)off[i]+=past(e)*S.sens*dt;else{off[i]=((off[i]+180)%360+360)%360-180;off[i]-=off[i]*Math.min(1,dt*2.5);}}
+    else if(d.mode==='range')off[i]=(.5-rangeFrac(d.metric))*100;
+    else if(d.mode==='rise'){let h=S.rot+i*DES[S.design].step;h=((h+180)%360+360)%360-180;const u=clamp(past(e)/S.rise,-1,1);off[i]=u>0?-h*u:Math.sign(h)*50*-u;}
     else off[i]=0;});
   /* each film follows its target while riding; when the bike stops it falls from where it is to the bottom, and rises back when riding resumes */
   const st=DES[S.design].step*Math.PI/180;
-  for(let i=0;i<3;i++){const tg=stop?Math.PI/2:base-Math.PI/2+i*st+off[i]*Math.PI/180;
+  for(let i=0;i<3;i++){const tg=stop?Math.PI/2:base-Math.PI/2+S.rot*Math.PI/180+i*st+off[i]*Math.PI/180;
     if(cur[i]===null||!S.anim){cur[i]=tg;att[i]=!stop;continue;}
     if(stop)att[i]=false;
     if(att[i]){cur[i]=tg;continue;}
@@ -286,9 +303,9 @@ function draw(){
     paint(c,GT,13,13,[FILMS[i]],[phi[i]]);c.lineWidth=1;c.strokeStyle='rgba(20,30,32,.35)';c.beginPath();c.arc(65,65,52,0,TAU);c.stroke();tab(c,65,65,58,phi[i],FILMS[i],5);
     const e=Math.round((Dm[d.metric]-1)*100), txt=d.mode==='hold'?'held':METRICS[d.metric].n+' '+val(d.metric);
     if($('l'+i).textContent!==txt)$('l'+i).textContent=txt;
-    if(d.mode!=='hold'&&Math.abs(e)>S.band)bad.push(`${FILMS[i].n}: ${METRICS[d.metric].n.toLowerCase()} ${Math.abs(e)}% ${e<0?'low':'high'}`);});
-  S.discs.forEach((d,i)=>{const tl=$('tile'+i),e=Math.round((Dm[d.metric]-1)*100),ok=Math.abs(e)<=S.band,k=tl.children;
-    const a=AB[d.metric],v=val(d.metric),st=ok?'on target':(e<0?'\u25BC ':'\u25B2 ')+Math.abs(e)+'% '+(e<0?'low':'high');
+    if(d.mode!=='hold'&&d.mode!=='range'&&Math.abs(e)>S.band)bad.push(`${FILMS[i].n}: ${METRICS[d.metric].n.toLowerCase()} ${Math.abs(e)}% ${e<0?'low':'high'}`);});
+  S.discs.forEach((d,i)=>{const rg=d.mode==='range',tl=$('tile'+i),e=Math.round((Dm[d.metric]-1)*100),ok=rg||Math.abs(e)<=S.band,k=tl.children;
+    const a=AB[d.metric],v=val(d.metric),st=rg?Math.round(rangeFrac(d.metric)*100)+'% of range':ok?'on target':(e<0?'\u25BC ':'\u25B2 ')+Math.abs(e)+'% '+(e<0?'low':'high');
     if(k[0].lastChild.textContent!==a)k[0].lastChild.textContent=a;if(k[1].textContent!==v)k[1].textContent=v;if(k[2].textContent!==st)k[2].textContent=st;tl.className='tile '+(ok?'on':'off');});
   const el=$('status'), st0=isStopped(), msg=st0?'Bike stopped: films together, black and clear':bad.length?bad.join(' · '):'All in band: films evenly spaced';
   if(el.textContent!==msg)el.textContent=msg;el.className='status '+(!st0&&bad.length?'off':'on');
@@ -342,10 +359,12 @@ $('bFull').onclick=()=>{const el=document.querySelector('.stage');const p=docume
 /* remember settings on this phone */
 const KEY='aethr.filmstack.ride.v1';let saved=null;
 try{saved=JSON.parse(localStorage.getItem(KEY));}catch(e){}
-if(saved){['design','view','backing','sens','spin','display','focus','smooth','band','maxTurn'].forEach(k=>{if(k in saved)S[k]=saved[k];});if(!('band' in saved))S.sens=2;if(saved.targets)Object.assign(S.targets,saved.targets);if(Array.isArray(saved.discs)&&saved.discs.length===3)S.discs.forEach((d,i)=>Object.assign(d,saved.discs[i]));
+if(saved){['design','view','backing','sens','spin','display','focus','smooth','band','maxTurn','rot','rise'].forEach(k=>{if(k in saved)S[k]=saved[k];});if(!('band' in saved))S.sens=2;if(saved.ranges)MK.forEach(k=>{if(saved.ranges[k])Object.assign(S.ranges[k],saved.ranges[k]);});if(saved.targets)Object.assign(S.targets,saved.targets);if(Array.isArray(saved.discs)&&saved.discs.length===3)S.discs.forEach((d,i)=>Object.assign(d,saved.discs[i]));
   MK.forEach(k=>$('tg_'+k).value=S.targets[k]);}
-setInterval(()=>{try{localStorage.setItem(KEY,JSON.stringify({band:S.band,maxTurn:S.maxTurn,display:S.display,focus:S.focus,smooth:S.smooth,design:S.design,view:S.view,backing:S.backing,sens:S.sens,spin:S.spin,targets:S.targets,discs:S.discs}));}catch(e){}},2000);
+const firstEffort=saved&&!('rot' in saved);
+setInterval(()=>{try{localStorage.setItem(KEY,JSON.stringify({rot:S.rot,rise:S.rise,ranges:S.ranges,band:S.band,maxTurn:S.maxTurn,display:S.display,focus:S.focus,smooth:S.smooth,design:S.design,view:S.view,backing:S.backing,sens:S.sens,spin:S.spin,targets:S.targets,discs:S.discs}));}catch(e){}},2000);
 start({});
+if(firstEffort)$('bPreset').click();
 })();
 </script>
 </body>
