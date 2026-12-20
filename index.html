@@ -118,7 +118,7 @@ input[type=number]{font:14px var(--mono);color:var(--fg);background:var(--panel)
         <div class="src"><button id="bPreset">Effort dial preset</button><span>heart rate slides along the bottom; speed and cadence rise to red</span></div>
         <div id="discRows"></div>
         <label class="check"><input type="checkbox" id="rot"> Turn the arrangement half a turn, so the first film sits at the bottom</label>
-        <p class="note"><b>Turn with error</b> sets the film's angle by how far off target the metric is. <b>Rise to the top</b> moves the film towards the top of the dial as its metric climbs above target and away from it as the metric falls, so two rising films meet at the top. <b>Slide over a range</b> ignores the target and places the film by where the metric sits between the low and high values set under Ranges. <b>Drift</b> keeps the film creeping round while the metric is out of band and brings it home when it is back in. <b>Hold</b> keeps it fixed.</p>
+        <p class="note"><b>Turn with error</b> sets the film's angle by how far off target the metric is. <b>Rise to the top</b> moves the film towards the top of the dial as its metric climbs above target, so two rising films meet at the top. Below target the film sinks steadily and reaches the bottom of the dial when the metric is zero. <b>Slide over a range</b> ignores the target and places the film by where the metric sits between the low and high values set under Ranges. <b>Drift</b> keeps the film creeping round while the metric is out of band and brings it home when it is back in. <b>Hold</b> keeps it fixed.</p>
       </div>
       <div class="group">
         <h2>Ranges</h2>
@@ -251,7 +251,7 @@ function step(dt,t){
     if(d.mode==='turn')off[i]=clamp(past(e)*S.sens,-S.maxTurn,S.maxTurn);
     else if(d.mode==='drift'){if(Math.abs(e)>S.band)off[i]+=past(e)*S.sens*dt;else{off[i]=((off[i]+180)%360+360)%360-180;off[i]-=off[i]*Math.min(1,dt*2.5);}}
     else if(d.mode==='range')off[i]=(.5-rangeFrac(d.metric))*100;
-    else if(d.mode==='rise'){let h=S.rot+i*DES[S.design].step;h=((h+180)%360+360)%360-180;const u=clamp(past(e)/S.rise,-1,1);off[i]=u>0?-h*u:Math.sign(h)*50*-u;}
+    else if(d.mode==='rise'){let h=S.rot+i*DES[S.design].step;h=((h+180)%360+360)%360-180;const lo=1-S.band/100,m=Dm[d.metric];if(e>0)off[i]=-h*clamp(past(e)/S.rise,0,1);else off[i]=Math.sign(h||1)*(180-Math.abs(h))*clamp((lo-m)/lo,0,1);}
     else off[i]=0;});
   /* each film follows its target while riding; when the bike stops it falls from where it is to the bottom, and rises back when riding resumes */
   const st=DES[S.design].step*Math.PI/180;
