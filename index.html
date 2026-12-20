@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#121617">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600&family=IBM+Plex+Sans:wght@300;400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: the film stack on the left as the thing you watch, a control column on the right; stacks to one column on a phone. */
 :root{--bg:#eceeed;--panel:#f8f9f8;--fg:#1b2224;--muted:#5a686a;--line:#cdd5d3;--accent:#0e6f78;--ok:#1d7a4c;--warn:#b0561c;--paper:#ffffff;
@@ -53,6 +53,10 @@ button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
 .stage:fullscreen{background:var(--bg);padding:12px;justify-content:center;overflow:auto}
 .stage:fullscreen #stack{max-width:min(96vw,calc(100vh - 290px))}
 .stage:fullscreen .thumbs{display:none}
+.stage.simple{justify-content:center;min-height:90vh}
+.stage.backlight{background:#0c0e0f}
+.stage.simple > :not(#stack){display:none}
+.stage.simple #stack,.stage.simple:fullscreen #stack{max-width:min(98vw,98vh)}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .tile{border:2px solid var(--line);border-radius:8px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;background:var(--panel)}
 .tile b{font:600 12px var(--display);letter-spacing:.06em;display:flex;align-items:center;gap:6px}
@@ -64,7 +68,7 @@ button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
 </style>
       <canvas id="stack" width="460" height="460" aria-label="The three films stacked"></canvas>
       <div class="status" id="status"></div>
-      <div class="btns"><button id="bAnim" aria-pressed="true">Animation on</button><button id="bRide" aria-pressed="true">Simulated ride</button><button id="bStop" aria-pressed="false">Bike stopped</button><button id="bTarget">On target</button><button id="bNow">Set targets to now</button><button id="bMode">Display: films</button><button id="bFull">Ride view</button></div>
+      <div class="btns"><button id="bAnim" aria-pressed="true">Animation on</button><button id="bRide" aria-pressed="true">Simulated ride</button><button id="bStop" aria-pressed="false">Bike stopped</button><button id="bTarget">On target</button><button id="bNow">Set targets to now</button><button id="bMode">Display: films</button><button id="bFull">Ride view</button><button id="bSimple">Simple view</button><button id="bBack">Backlight view</button></div>
       <div class="tiles" id="tiles"></div>
       <div class="thumbs">
         <div class="thumb"><canvas id="t0" width="130" height="130"></canvas><span id="l0"></span></div>
@@ -140,7 +144,7 @@ input[type=number]{font:14px var(--mono);color:var(--fg);background:var(--panel)
         <div class="sl"><label for="mxt">Most turn</label><input id="mxt" type="range" min="20" max="175" step="5" value="90"><output id="oMxt"></output></div>
         <div class="sl"><label for="smo">Smoothing</label><input id="smo" type="range" min="0" max="10" step="0.5" value="4"><output id="oSmo"></output></div>
         <div class="sl"><label for="spin">Stack spin</label><input id="spin" type="range" min="0" max="20" step="1" value="3"><output id="oSpin"></output></div>
-        <p class="note">Band is how far a metric can stray from its target before its film moves at all. Full rise at is how far past the band a metric has to go for a rising film to reach the top. Most turn limits how far any film can rotate, so the pattern shifts without scrambling. Smoothing is how many seconds the display takes to follow a change, so a sudden drop sinks gradually; the number tiles always show the live value. Ride view fills the screen with the stack and keeps the screen awake. The simulated ride starts from a standstill, rides for about 35 seconds, then stops, and repeats. Dragging speed to 0 or pressing Bike stopped does the same by hand. Sensitivity is degrees of turn for each 1% off target. Stack spin turns all three films together and does not change the mix. In the window view it is set to 0, because spinning the stack would sweep every colour past the window.</p>
+        <p class="note">Band is how far a metric can stray from its target before its film moves at all. Full rise at is how far past the band a metric has to go for a rising film to reach the top. Most turn limits how far any film can rotate, so the pattern shifts without scrambling. Smoothing is how many seconds the display takes to follow a change, so a sudden drop sinks gradually; the number tiles always show the live value. Ride view fills the screen with the stack and keeps the screen awake. Backlight view shows the disc as a backlit screen with plain text over it: each metric's name and live value, and a bracketed bar showing how far it is through its range (heart rate) or towards its target (the small tick). Tap it to leave. Simple view shows only the disc, with each film's live value in its dot; tap the disc to leave it. The simulated ride starts from a standstill, rides for about 35 seconds, then stops, and repeats. Dragging speed to 0 or pressing Bike stopped does the same by hand. Sensitivity is degrees of turn for each 1% off target. Stack spin turns all three films together and does not change the mix. In the window view it is set to 0, because spinning the stack would sweep every colour past the window.</p>
       </div>
       <p class="note">Colours assume ideal inks. Printed film will be less saturated, and the black will be nearer dark brown.</p>
     </div>
@@ -187,6 +191,8 @@ const smooth=(a,b,x)=>{const u=clamp((x-a)/(b-a),0,1);return u*u*(3-2*u);};
 const isStopped=()=>S.stopped||S.m.speed*S.targets.speed<2;
 const live={power:false,hr:false,cadence:false,speed:false}, liveVal={power:0,hr:0,cadence:0,speed:0};
 const anyLive=()=>MK.some(k=>live[k]);
+let simple=false, backlight=false;
+const blCan=document.createElement('canvas');blCan.width=blCan.height=400;const blCtx=blCan.getContext('2d');
 const Dm={power:1,hr:1,cadence:1,speed:1};   /* smoothed metrics: what the display follows */
 const MODES=['films','one','wedges','spots'], MODE_N={films:'films',one:'one metric',wedges:'wedges',spots:'spots'};
 const AB={power:'PWR',hr:'HR',cadence:'CAD',speed:'SPD'}, WCOL=['#00aeef','#ec008c','#f2c200'];
@@ -241,7 +247,7 @@ $('mxt').oninput=e=>{S.maxTurn=+e.target.value;sync();};
 const past=e=>Math.sign(e)*Math.max(0,Math.abs(e)-S.band);   /* error beyond the band */
 $('bNow').onclick=()=>{MK.forEach(k=>{const v=Math.round(Dm[k]*S.targets[k]);if(v>0&&(live[k]||!anyLive())){S.targets[k]=v;$('tg_'+k).value=v;if(!live[k])S.m[k]=1;Dm[k]=1;}});off.fill(0);sync();};
 $('bMode').onclick=()=>{S.display=MODES[(MODES.indexOf(S.display)+1)%MODES.length];att.fill(false);sync();};
-$('stack').onclick=()=>{if(S.display!=='one')return;const ms=[...new Set(S.discs.map(d=>d.metric))];S.focus=ms[(ms.indexOf(S.focus)+1)%ms.length];};
+$('stack').onclick=()=>{if(backlight){setBacklight(false);return;}if(simple){setSimple(false);return;}if(S.display!=='one')return;const ms=[...new Set(S.discs.map(d=>d.metric))];S.focus=ms[(ms.indexOf(S.focus)+1)%ms.length];};
 $('rangeRows').innerHTML=MK.map(k=>`<label for="rl_${k}">${METRICS[k].n} low<input type="number" id="rl_${k}" min="0" max="2000" inputmode="numeric"></label><label for="rh_${k}">${METRICS[k].n} high<input type="number" id="rh_${k}" min="1" max="2000" inputmode="numeric"></label>`).join('');
 MK.forEach(k=>{$('rl_'+k).onchange=e=>{S.ranges[k].lo=+e.target.value;};$('rh_'+k).onchange=e=>{S.ranges[k].hi=+e.target.value;};});
 const rangeFrac=k=>{const r=S.ranges[k];return clamp((Dm[k]*S.targets[k]-r.lo)/Math.max(1,r.hi-r.lo),0,1);};
@@ -300,7 +306,27 @@ function drawAlt(){
       main.font='500 30px sans-serif';main.fillText(String(Math.round(S.m[d.metric]*S.targets[d.metric])),x,y+20);});
   }
 }
+function drawBacklight(){
+  const c=main,F='"IBM Plex Sans",system-ui,sans-serif',ink='#000';
+  c.setTransform(2,0,0,2,0,0);c.globalCompositeOperation='source-over';c.globalAlpha=1;c.clearRect(0,0,460,460);
+  /* the film stack as the backdrop, softened as if lit through frosted glass */
+  blCtx.clearRect(0,0,400,400);blCtx.fillStyle='#fff';blCtx.beginPath();blCtx.arc(200,200,199,0,TAU);blCtx.fill();paint(blCtx,GM,0,0,FILMS,cur.map(v=>v||0));
+  c.save();c.beginPath();c.arc(230,230,214,0,TAU);c.clip();c.imageSmoothingQuality='high';c.drawImage(blCan,16,16,428,428);
+  c.fillStyle='rgba(255,255,255,.26)';c.fillRect(0,0,460,460);
+  c.shadowColor='rgba(255,255,255,.8)';c.shadowBlur=7;c.textBaseline='middle';
+  c.translate(230,230);c.scale(.5,.5);c.translate(-229,-214);   /* text block at half size, centred on the disc */
+  S.discs.forEach((d,k)=>{const y=152+k*62,rg=d.mode==='range',m=Dm[d.metric],fill=rg?rangeFrac(d.metric):clamp(m/1.5,0,1),pct=Math.round((rg?rangeFrac(d.metric):m)*100);
+    c.fillStyle=ink;c.globalAlpha=.9;c.font='300 20px '+F;c.textAlign='center';c.fillText('[',66,y-1);c.fillText(']',178,y-1);
+    c.globalAlpha=.22;c.fillRect(76,y-4,92,8);
+    c.shadowBlur=0;c.globalAlpha=.95;c.fillStyle=FILMS[k].css;c.fillRect(76,y-4,Math.max(1,92*fill),8);c.strokeStyle='rgba(22,28,30,.35)';c.lineWidth=.6;c.strokeRect(76,y-4,Math.max(1,92*fill),8);
+    c.fillStyle=ink;if(!rg){c.globalAlpha=.85;c.fillRect(76+92/1.5-.75,y-8,1.5,16);}
+    c.shadowBlur=7;c.globalAlpha=1;c.font='400 16px '+F;c.textAlign='left';c.fillText(AB[d.metric],190,y);c.textAlign='right';c.fillText(pct+'%',272,y);
+    c.globalAlpha=1;const u=METRICS[d.metric].u,v=String(Math.round(S.m[d.metric]*S.targets[d.metric]));
+    c.font='400 17px '+F;const uw=c.measureText(' '+u).width;c.fillText(' '+u,398,y+5);c.font='400 31px '+F;c.fillText(v,398-uw,y);});
+  c.restore();c.shadowBlur=0;c.globalAlpha=1;c.lineWidth=1.5;c.strokeStyle='rgba(20,30,32,.35)';c.beginPath();c.arc(230,230,214,0,TAU);c.stroke();c.setTransform(1,0,0,1,0,0);
+}
 function draw(){
+  if(backlight){drawBacklight();return;}
   const phi=cur.map(c=>c||0);
   main.clearRect(0,0,460,460);
   if(S.display==='wedges'||S.display==='spots')drawAlt();else{
@@ -310,7 +336,9 @@ function draw(){
   if(S.view==='hub'){main.fillStyle='#252c2e';main.beginPath();main.arc(230,230,62,0,TAU);main.fill();}
   if(S.view==='window'){main.fillStyle='#252c2e';main.beginPath();main.arc(230,230,201,0,TAU);main.moveTo(282,112);main.arc(230,112,52,0,TAU,true);main.fill('evenodd');}
   main.textAlign='center';main.textBaseline='middle';
-  phi.forEach((p,i)=>{tab(main,230,230,214,p,FILMS[i],13);if(S.display==='films'&&S.discs[i].mode!=='hold'){main.fillStyle=FILMS[i].dark?'#fff':'#10181a';main.font='600 14px sans-serif';main.fillText(AB[S.discs[i].metric][0],230+Math.cos(p)*214,230+Math.sin(p)*214+1);}});
+  {const big=simple,rad=big?205:214;phi.forEach((p,i)=>{const d=S.discs[i];tab(main,230,230,rad,p,FILMS[i],big?24:13);if(S.display!=='films'||d.mode==='hold')return;
+    main.fillStyle=FILMS[i].dark?'#fff':'#10181a';main.font=big?'600 19px sans-serif':'600 14px sans-serif';
+    main.fillText(big?String(Math.round(S.m[d.metric]*S.targets[d.metric])):AB[d.metric][0],230+Math.cos(p)*rad,230+Math.sin(p)*rad+1);});}
   if(S.display==='one'){const e=(Dm[S.focus]-1)*100;main.fillStyle='#fff';main.beginPath();main.arc(230,230,60,0,TAU);main.fill();main.lineWidth=3;main.strokeStyle='#1b2224';main.stroke();
     main.fillStyle='#10181a';main.font='600 26px sans-serif';main.fillText(AB[S.focus],230,220);main.font='500 17px sans-serif';main.fillText(e<-S.band?'\u25BC low':e>S.band?'\u25B2 high':'on target',230,248);}
   }
@@ -370,6 +398,14 @@ $('bCad').onclick=()=>ble('cadence','cycling_speed_and_cadence','csc_measurement
   if(prevCrank){const dr=(rev-prevCrank.rev)&0xffff,dtm=((tm-prevCrank.tm)&0xffff)/1024;if(dr>0&&dtm>0){out=dr/dtm*60;lastCrankAt=performance.now();}}else{out=0;lastCrankAt=performance.now();}
   prevCrank={rev,tm};return out;},'sCad');
 $('bPow').onclick=()=>ble('power','cycling_power','cycling_power_measurement',dv=>dv.getInt16(2,true),'sPow');
+function setBacklight(on){backlight=on;const el=document.querySelector('.stage'),c=$('stack');el.classList.toggle('simple',on);el.classList.toggle('backlight',on);c.width=c.height=on?920:460;
+  if(on&&document.fonts&&document.fonts.load)document.fonts.load('300 30px "IBM Plex Sans"');
+  if(on){const p=el.requestFullscreen&&el.requestFullscreen();if(p&&p.catch)p.catch(()=>{});keepAwake();}else if(document.fullscreenElement){const p=document.exitFullscreen();if(p&&p.catch)p.catch(()=>{});}}
+$('bBack').onclick=()=>setBacklight(true);
+function setSimple(on){simple=on;const el=document.querySelector('.stage');el.classList.toggle('simple',on);
+  if(on){const p=el.requestFullscreen&&el.requestFullscreen();if(p&&p.catch)p.catch(()=>{});keepAwake();}else if(document.fullscreenElement){const p=document.exitFullscreen();if(p&&p.catch)p.catch(()=>{});}}
+$('bSimple').onclick=()=>setSimple(true);
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&simple)setSimple(false);if(!document.fullscreenElement&&backlight)setBacklight(false);});
 $('bFull').onclick=()=>{const el=document.querySelector('.stage');const p=document.fullscreenElement?document.exitFullscreen():el.requestFullscreen();if(p&&p.catch)p.catch(()=>{});keepAwake();};
 
 /* remember settings on this phone */
