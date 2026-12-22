@@ -68,7 +68,7 @@ button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
 </style>
       <canvas id="stack" width="460" height="460" aria-label="The three films stacked"></canvas>
       <div class="status" id="status"></div>
-      <div class="btns"><button id="bAnim" aria-pressed="true">Animation on</button><button id="bRide" aria-pressed="true">Simulated ride</button><button id="bStop" aria-pressed="false">Bike stopped</button><button id="bTarget">On target</button><button id="bNow">Set targets to now</button><button id="bMode">Display: films</button><button id="bFull">Ride view</button><button id="bSimple">Simple view</button><button id="bBack">Backlight view</button></div>
+      <div class="btns"><button id="bAnim" aria-pressed="true">Animation on</button><button id="bRide" aria-pressed="true">Simulated ride</button><button id="bStop" aria-pressed="false">Bike stopped</button><button id="bRec" aria-pressed="false">Record ride</button><button id="bTarget">On target</button><button id="bNow">Set targets to now</button><button id="bMode">Display: films</button><button id="bFull">Ride view</button><button id="bSimple">Simple view</button><button id="bBack">Backlight view</button></div>
       <div class="tiles" id="tiles"></div>
       <div class="thumbs">
         <div class="thumb"><canvas id="t0" width="130" height="130"></canvas><span id="l0"></span></div>
@@ -105,6 +105,21 @@ input[type=number]{font:14px var(--mono);color:var(--fg);background:var(--panel)
         <label class="check"><input type="checkbox" id="backing"> Over a white backing (light passes through twice, so colours are denser)</label>
       </div>
       <div class="group">
+        <h2>Rides</h2>
+        <label class="check"><input type="checkbox" id="autoRec" checked> Start recording when the first live source connects</label>
+        <span class="note" id="sRec">not recording</span>
+        <div id="rides"></div>
+        <div class="src"><select id="rpRate" aria-label="Replay speed"><option value="1">Replay at 1x</option><option value="8" selected>Replay at 8x</option><option value="30">Replay at 30x</option></select><span id="sReplay">no replay running</span></div>
+        <div class="btns" style="justify-content:flex-start"><button id="bRpStop">Stop replay</button><label class="filebtn">Load a ride file<input type="file" id="rideFile" accept=".csv,text/csv" hidden></label></div>
+        <p class="note">A recording keeps speed, cadence, heart rate and power once a second, with no location. Each ride's sphere is its average colour blend, worked out with the film colours and settings in use when it was made; Remake sphere redoes it with the current ones. Tap a sphere to enlarge it. Rides are kept on this phone only, so save a CSV of any you want to keep or send.</p>
+      </div>
+      <div class="group">
+        <h2>Presets</h2>
+        <div class="src"><select id="psSel" aria-label="Saved presets"></select><span id="sPs"></span></div>
+        <div class="btns" style="justify-content:flex-start"><button id="psLoad">Load</button><button id="psDel">Delete</button></div>
+        <div class="src"><input type="text" id="psName" placeholder="Name for these settings" maxlength="30" aria-label="Preset name"><button id="psSave">Save as preset</button></div>
+      </div>
+      <div class="group">
         <h2>Display</h2>
         <p class="note">The Display button under the disc steps through four ways of showing the same metrics. <b>Films</b> is the full stack, with a letter on each tab for its metric. <b>One metric</b> drives the whole stack from a single metric, named in the hub; tap the disc to change which. <b>Wedges</b> gives each metric a third of the disc to fill out to the dark target line. <b>Spots</b> shows three patches: blue when low, white on target, red when high.</p>
       </div>
@@ -125,12 +140,12 @@ input[type=number]{font:14px var(--mono);color:var(--fg);background:var(--panel)
         <div class="src"><button id="bPreset">Effort dial preset</button><span>heart rate slides along the bottom; speed and cadence rise to red</span></div>
         <div id="discRows"></div>
         <label class="check"><input type="checkbox" id="rot"> Turn the arrangement half a turn, so the first film sits at the bottom</label>
-        <p class="note"><b>Turn with error</b> sets the film's angle by how far off target the metric is. <b>Rise to the top</b> moves the film towards the top of the dial as its metric climbs above target, so two rising films meet at the top. Below target the film sinks steadily and reaches the bottom of the dial when the metric is zero. <b>Slide over a range</b> ignores the target and places the film by where the metric sits between the low and high values set under Ranges. <b>Drift</b> keeps the film creeping round while the metric is out of band and brings it home when it is back in. <b>Hold</b> keeps it fixed.</p>
+        <p class="note"><b>Turn with error</b> sets the film's angle by how far off target the metric is. <b>Rise to the top</b> places the film on its side of the dial by where the metric sits in its range: at the bottom at the low value, at the top at the high value, following the rise curve. Two films that are both high meet at the top. <b>Orbit</b> keeps the film circling, slowly when its metric is low in its range and faster as it climbs. <b>Swing with change</b> shows the trend: the film swings one way while the metric is rising against its last few minutes, the other way while it falls, and drifts back to the middle once the metric settles at a new level. <b>Slide over a range</b> ignores the target and places the film by where the metric sits between the low and high values set under Ranges. <b>Drift</b> keeps the film creeping round while the metric is out of band and brings it home when it is back in. <b>Hold</b> keeps it fixed.</p>
       </div>
       <div class="group">
         <h2>Ranges</h2>
         <div id="rangeRows" class="tgs"></div>
-        <p class="note">Low and high for films set to Slide over a range. For heart rate, use the bottom of your easy zone and your maximum.</p>
+        <p class="note">Low and high for films set to Rise, Orbit or Slide. A rising film is at the bottom at the low value and at the top at the high value, so set speed and cadence highs to about the most you reach. For heart rate, use the bottom of your easy zone and your maximum.</p>
       </div>
       <div class="group">
         <h2>Ride metrics</h2>
@@ -140,16 +155,29 @@ input[type=number]{font:14px var(--mono);color:var(--fg);background:var(--panel)
         <h2>Motion</h2>
         <div class="sl"><label for="sens">Sensitivity</label><input id="sens" type="range" min="0.5" max="12" step="0.5" value="2"><output id="oSens"></output></div>
         <div class="sl"><label for="band">Band</label><input id="band" type="range" min="2" max="30" step="1" value="10"><output id="oBand"></output></div>
-        <div class="sl"><label for="rise">Full rise at</label><input id="rise" type="range" min="5" max="50" step="1" value="20"><output id="oRise"></output></div>
+        <div class="sl"><label for="curve">Rise curve</label><input id="curve" type="range" min="1" max="4" step="0.25" value="2"><output id="oCurve"></output></div>
+        <div class="sl"><label for="orb">Orbit top speed</label><input id="orb" type="range" min="2" max="30" step="1" value="10"><output id="oOrb"></output></div>
         <div class="sl"><label for="mxt">Most turn</label><input id="mxt" type="range" min="20" max="175" step="5" value="90"><output id="oMxt"></output></div>
         <div class="sl"><label for="smo">Smoothing</label><input id="smo" type="range" min="0" max="10" step="0.5" value="4"><output id="oSmo"></output></div>
         <div class="sl"><label for="spin">Stack spin</label><input id="spin" type="range" min="0" max="20" step="1" value="3"><output id="oSpin"></output></div>
-        <p class="note">Band is how far a metric can stray from its target before its film moves at all. Full rise at is how far past the band a metric has to go for a rising film to reach the top. Most turn limits how far any film can rotate, so the pattern shifts without scrambling. Smoothing is how many seconds the display takes to follow a change, so a sudden drop sinks gradually; the number tiles always show the live value. Ride view fills the screen with the stack and keeps the screen awake. Backlight view shows the disc as a backlit screen with plain text over it: each metric's name and live value, and a bracketed bar showing how far it is through its range (heart rate) or towards its target (the small tick). Tap it to leave. Simple view shows only the disc, with each film's live value in its dot; tap the disc to leave it. The simulated ride starts from a standstill, rides for about 35 seconds, then stops, and repeats. Dragging speed to 0 or pressing Bike stopped does the same by hand. Sensitivity is degrees of turn for each 1% off target. Stack spin turns all three films together and does not change the mix. In the window view it is set to 0, because spinning the stack would sweep every colour past the window.</p>
+        <p class="note">Band is how far a metric can stray from its target before its film moves at all. Rise curve shapes how a rising film climbs: at 1 it moves evenly with the metric, and higher values keep it near the bottom for longer and save most of the movement for the top of the range. Orbit top speed is how fast an orbiting film turns when its metric is at the top of its range. Most turn limits how far any film can rotate, so the pattern shifts without scrambling. Smoothing is how many seconds the display takes to follow a change, so a sudden drop sinks gradually; the number tiles always show the live value. Ride view fills the screen with the stack and keeps the screen awake. Backlight view shows the disc as a backlit screen with plain text over it: each metric's name and live value, and a bracketed bar showing how far it is through its range (heart rate) or towards its target (the small tick). Tap it to leave. Simple view shows only the disc, with each film's live value in its dot; tap the disc to leave it. The simulated ride starts from a standstill, rides for about 35 seconds, then stops, and repeats. Dragging speed to 0 or pressing Bike stopped does the same by hand. Sensitivity is degrees of turn for each 1% off target. Stack spin turns all three films together and does not change the mix. In the window view it is set to 0, because spinning the stack would sweep every colour past the window.</p>
       </div>
       <p class="note">Colours assume ideal inks. Printed film will be less saturated, and the black will be nearer dark brown.</p>
     </div>
   </div>
 </div>
+<style>
+.rideRow{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.sphere{flex:none;width:58px;height:58px;border-radius:50%;background:#bbb center/cover;position:relative;cursor:pointer;box-shadow:0 5px 10px rgba(0,0,0,.3),inset -7px -9px 14px rgba(0,0,0,.33),inset 5px 6px 10px rgba(255,255,255,.3)}
+.sphere::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.6),rgba(255,255,255,0) 34%)}
+.sphere.big{width:200px;height:200px;box-shadow:0 16px 28px rgba(0,0,0,.35),inset -22px -28px 44px rgba(0,0,0,.36),inset 14px 18px 30px rgba(255,255,255,.3)}
+.rmeta{display:flex;flex-direction:column;gap:3px;min-width:0}
+.rmeta span{font-size:13px;color:var(--muted)}
+.rbtns{display:flex;flex-wrap:wrap;gap:6px}
+.rbtns button{padding:5px 9px;font-size:12px}
+.filebtn{font:500 13px var(--body);border:1px solid var(--line);border-radius:6px;padding:8px 14px;cursor:pointer;background:var(--panel)}
+input[type=text]{font:14px var(--body);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;width:100%;min-width:0}
+</style>
 <script>
 (function(){
 const $=id=>document.getElementById(id), TAU=Math.PI*2, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -183,7 +211,7 @@ const mkFilm=n=>{const ink=COL[n]||COL.Cyan;return {n,ink,css:`rgb(${ink.map(v=>
 const FILMS=['Cyan','Magenta','Yellow'].map(mkFilm);
 const METRICS={power:{n:'Power',t:250,u:'W'},hr:{n:'Heart rate',t:150,u:'bpm'},cadence:{n:'Cadence',t:90,u:'rpm'},speed:{n:'Speed',t:30,u:'km/h'}};
 const MK=Object.keys(METRICS);
-const S={rot:0,rise:20,ranges:{power:{lo:100,hi:350},hr:{lo:90,hi:180},cadence:{lo:60,hi:110},speed:{lo:10,hi:45}},inks:['Cyan','Magenta','Yellow'],display:'films',focus:'cadence',smooth:4,band:10,maxTurn:90,targets:{power:250,hr:150,cadence:90,speed:30},anim:!matchMedia('(prefers-reduced-motion: reduce)').matches,stopped:false,view:'disc',design:6,backing:false,sens:2,spin:3,ride:!matchMedia('(prefers-reduced-motion: reduce)').matches,
+const S={rot:0,curve:2,orbMax:10,autoRec:true,src:{gps:false,hr:'',cadence:'',power:''},ranges:{power:{lo:0,hi:350},hr:{lo:90,hi:180},cadence:{lo:0,hi:110},speed:{lo:0,hi:40}},inks:['Cyan','Magenta','Yellow'],display:'films',focus:'cadence',smooth:4,band:10,maxTurn:90,targets:{power:250,hr:150,cadence:90,speed:30},anim:!matchMedia('(prefers-reduced-motion: reduce)').matches,stopped:false,view:'disc',design:6,backing:false,sens:2,spin:3,ride:!matchMedia('(prefers-reduced-motion: reduce)').matches,
   m:{power:1,hr:1,cadence:1,speed:1},discs:[{metric:'power',mode:'turn'},{metric:'hr',mode:'turn'},{metric:'cadence',mode:'turn'}]};
 const off=[0,0,0], cur=[null,null,null], att=[true,true,true]; let base=0;
 const wrapRad=a=>{a%=TAU;if(a>Math.PI)a-=TAU;if(a<-Math.PI)a+=TAU;return a;};
@@ -192,6 +220,7 @@ const isStopped=()=>S.stopped||S.m.speed*S.targets.speed<2;
 const live={power:false,hr:false,cadence:false,speed:false}, liveVal={power:0,hr:0,cadence:0,speed:0};
 const anyLive=()=>MK.some(k=>live[k]);
 let simple=false, backlight=false;
+const trendBase=[null,null,null], isRg=d=>['range','rise','orbit','trend'].includes(d.mode);
 const blCan=document.createElement('canvas');blCan.width=blCan.height=400;const blCtx=blCan.getContext('2d');
 const Dm={power:1,hr:1,cadence:1,speed:1};   /* smoothed metrics: what the display follows */
 const MODES=['films','one','wedges','spots'], MODE_N={films:'films',one:'one metric',wedges:'wedges',spots:'spots'};
@@ -219,13 +248,13 @@ const thumbs=[0,1,2].map(i=>$('t'+i).getContext('2d'));
 const dsel=$('design');DES.forEach((d,i)=>dsel.add(new Option((i+1)+'  '+d.n,i)));
 $('discRows').innerHTML=FILMS.map((f,i)=>`<div class="row" style="margin-bottom:8px"><span class="sw"><i id="dsw${i}"></i><span id="nm${i}"></span></span>
  <select id="dm${i}" aria-label="${f.n} metric">${MK.map(k=>`<option value="${k}">${METRICS[k].n}</option>`).join('')}</select>
- <select id="db${i}" aria-label="${f.n} behaviour"><option value="turn">Turn with error</option><option value="rise">Rise to the top</option><option value="range">Slide over a range</option><option value="drift">Drift</option><option value="hold">Hold</option></select></div>`).join('');
+ <select id="db${i}" aria-label="${f.n} behaviour"><option value="turn">Turn with error</option><option value="rise">Rise to the top</option><option value="orbit">Orbit, faster when higher</option><option value="trend">Swing with change</option><option value="range">Slide over a range</option><option value="drift">Drift</option><option value="hold">Hold</option></select></div>`).join('');
 $('metricRows').innerHTML=MK.map(k=>`<div class="sl" style="margin-bottom:6px"><label for="m_${k}">${METRICS[k].n}</label><input id="m_${k}" type="range" min="${k==='speed'?0:50}" max="150" value="100"><output id="o_${k}"></output></div>`).join('');
 const val=k=>Math.round(S.m[k]*S.targets[k])+' '+METRICS[k].u;
 function applyInks(){S.inks.forEach((n,i)=>{const f=mkFilm(n);FILMS[i]=f;['dsw','tsw','isw'].forEach(p=>{const el=$(p+i);if(el)el.style.background=f.css;});if($('nm'+i))$('nm'+i).textContent=f.n;if($('ink'+i))$('ink'+i).value=COL[n]?n:'Cyan';});
   const hit=Object.keys(PAL).find(k=>PAL[k].join()===S.inks.join());$('pal').value=hit||'Custom';}
 function sync(){applyInks();dsel.value=S.design;$('view').value=S.view;$('backing').checked=S.backing;$('sens').value=S.sens;$('spin').value=S.spin;
-  $('oSens').textContent=S.sens+'° per 1%';$('rot').checked=S.rot===180;$('rise').value=S.rise;$('oRise').textContent='+'+S.rise+'%';MK.forEach(k=>{$('rl_'+k).value=S.ranges[k].lo;$('rh_'+k).value=S.ranges[k].hi;});$('band').value=S.band;$('oBand').textContent='±'+S.band+'%';$('mxt').value=S.maxTurn;$('oMxt').textContent=S.maxTurn+'°';$('smo').value=S.smooth;$('oSmo').textContent=S.smooth+' s';$('bMode').textContent='Display: '+MODE_N[S.display];$('oSpin').textContent=S.spin+' rpm';$('bRide').setAttribute('aria-pressed',S.ride);$('bStop').setAttribute('aria-pressed',S.stopped);$('bAnim').setAttribute('aria-pressed',S.anim);$('bAnim').textContent=S.anim?'Animation on':'Animation off';
+  $('oSens').textContent=S.sens+'° per 1%';$('rot').checked=S.rot===180;$('curve').value=S.curve;$('oCurve').textContent='x'+S.curve;$('orb').value=S.orbMax;$('oOrb').textContent=S.orbMax+' rpm';$('autoRec').checked=S.autoRec;MK.forEach(k=>{$('rl_'+k).value=S.ranges[k].lo;$('rh_'+k).value=S.ranges[k].hi;});$('band').value=S.band;$('oBand').textContent='±'+S.band+'%';$('mxt').value=S.maxTurn;$('oMxt').textContent=S.maxTurn+'°';$('smo').value=S.smooth;$('oSmo').textContent=S.smooth+' s';$('bMode').textContent='Display: '+MODE_N[S.display];$('oSpin').textContent=S.spin+' rpm';$('bRide').setAttribute('aria-pressed',S.ride);$('bStop').setAttribute('aria-pressed',S.stopped);$('bAnim').setAttribute('aria-pressed',S.anim);$('bAnim').textContent=S.anim?'Animation on':'Animation off';
   S.discs.forEach((d,i)=>{$('dm'+i).value=d.metric;$('db'+i).value=d.mode;});syncM();}
 function syncM(){MK.forEach(k=>{$('m_'+k).value=Math.round(S.m[k]*100);$('o_'+k).textContent=val(k);});}
 dsel.onchange=()=>{S.design=+dsel.value;off.fill(0);att.fill(false);};
@@ -238,10 +267,11 @@ $('backing').onchange=e=>S.backing=e.target.checked;
 $('sens').oninput=e=>{S.sens=+e.target.value;sync();};
 $('spin').oninput=e=>{S.spin=+e.target.value;sync();};
 $('smo').oninput=e=>{S.smooth=+e.target.value;sync();};
-$('rise').oninput=e=>{S.rise=+e.target.value;sync();};
+$('curve').oninput=e=>{S.curve=+e.target.value;sync();};
+$('orb').oninput=e=>{S.orbMax=+e.target.value;sync();};
 $('rot').onchange=e=>{S.rot=e.target.checked?180:0;att.fill(false);};
 $('bPreset').onclick=()=>{S.design=6;S.display='films';S.view='disc';S.spin=0;S.rot=180;
-  Object.assign(S.discs[0],{metric:'hr',mode:'range'});Object.assign(S.discs[1],{metric:'speed',mode:'rise'});Object.assign(S.discs[2],{metric:'cadence',mode:'rise'});off.fill(0);att.fill(false);sync();};
+  Object.assign(S.discs[0],{metric:'hr',mode:'orbit'});Object.assign(S.discs[1],{metric:'speed',mode:'rise'});Object.assign(S.discs[2],{metric:'cadence',mode:'rise'});off.fill(0);att.fill(false);sync();};
 $('band').oninput=e=>{S.band=+e.target.value;sync();};
 $('mxt').oninput=e=>{S.maxTurn=+e.target.value;sync();};
 const past=e=>Math.sign(e)*Math.max(0,Math.abs(e)-S.band);   /* error beyond the band */
@@ -264,7 +294,12 @@ function step(dt,t){
     cadence:clamp(1+.13*Math.sin(t*.27+2),.5,1.5),speed:clamp((1+.12*Math.sin(t*.19+.7))*smooth(2.5,6,c)*(1-smooth(38,41.5,c)),0,1.5)};MK.forEach(k=>{if(!live[k])S.m[k]=sim[k];});}
   if(live.cadence){const since=(performance.now()-lastCrankAt)/1000;if(since>6)liveVal.cadence=0;else if(since>1.5)liveVal.cadence=Math.min(liveVal.cadence,60/since);}
   MK.forEach(k=>{if(live[k])S.m[k]=clamp(liveVal[k]/S.targets[k],0,2);});
-  if((S.ride&&S.anim)||anyLive())syncM();
+  if(replay)stepReplay(dt);
+  if((S.ride&&S.anim)||anyLive()||replay)syncM();
+  if(rec)stepRec();
+  advance(dt);
+}
+function advance(dt){
   {const a=S.anim&&S.smooth>0?1-Math.exp(-dt/S.smooth):1;MK.forEach(k=>{Dm[k]+=(S.m[k]-Dm[k])*a;});}
   const stop=isStopped();
   if(!stop)base+=S.spin/60*TAU*dt;
@@ -273,7 +308,9 @@ function step(dt,t){
     if(d.mode==='turn')off[i]=clamp(past(e)*S.sens,-S.maxTurn,S.maxTurn);
     else if(d.mode==='drift'){if(Math.abs(e)>S.band)off[i]+=past(e)*S.sens*dt;else{off[i]=((off[i]+180)%360+360)%360-180;off[i]-=off[i]*Math.min(1,dt*2.5);}}
     else if(d.mode==='range')off[i]=(.5-rangeFrac(d.metric))*100;
-    else if(d.mode==='rise'){let h=S.rot+i*DES[S.design].step;h=((h+180)%360+360)%360-180;const lo=1-S.band/100,m=Dm[d.metric];if(e>0)off[i]=-h*clamp(past(e)/S.rise,0,1);else off[i]=Math.sign(h||1)*(180-Math.abs(h))*clamp((lo-m)/lo,0,1);}
+    else if(d.mode==='rise'){let h=S.rot+i*DES[S.design].step;h=((h+180)%360+360)%360-180;off[i]=Math.sign(h||1)*180*(1-Math.pow(rangeFrac(d.metric),S.curve))-h;}
+    else if(d.mode==='orbit')off[i]=(off[i]+(.5+(S.orbMax-.5)*Math.pow(rangeFrac(d.metric),1.5))*6*dt)%360;
+    else if(d.mode==='trend'){const m=Dm[d.metric];if(trendBase[i]===null)trendBase[i]=m;trendBase[i]+=(m-trendBase[i])*(1-Math.exp(-dt/150));off[i]=-clamp((m-trendBase[i])/Math.max(.05,trendBase[i])/.1,-1,1)*75;}
     else off[i]=0;});
   /* each film follows its target while riding; when the bike stops it falls from where it is to the bottom, and rises back when riding resumes */
   const st=DES[S.design].step*Math.PI/180;
@@ -315,7 +352,7 @@ function drawBacklight(){
   c.fillStyle='rgba(255,255,255,.26)';c.fillRect(0,0,460,460);
   c.shadowColor='rgba(255,255,255,.8)';c.shadowBlur=7;c.textBaseline='middle';
   c.translate(230,230);c.scale(.5,.5);c.translate(-229,-214);   /* text block at half size, centred on the disc */
-  S.discs.forEach((d,k)=>{const y=152+k*62,rg=d.mode==='range',m=Dm[d.metric],fill=rg?rangeFrac(d.metric):clamp(m/1.5,0,1),pct=Math.round((rg?rangeFrac(d.metric):m)*100);
+  S.discs.forEach((d,k)=>{const y=152+k*62,rg=isRg(d),m=Dm[d.metric],fill=rg?rangeFrac(d.metric):clamp(m/1.5,0,1),pct=Math.round((rg?rangeFrac(d.metric):m)*100);
     c.fillStyle=ink;c.globalAlpha=.9;c.font='300 20px '+F;c.textAlign='center';c.fillText('[',66,y-1);c.fillText(']',178,y-1);
     c.globalAlpha=.22;c.fillRect(76,y-4,92,8);
     c.shadowBlur=0;c.globalAlpha=.95;c.fillStyle=FILMS[k].css;c.fillRect(76,y-4,Math.max(1,92*fill),8);c.strokeStyle='rgba(22,28,30,.35)';c.lineWidth=.6;c.strokeRect(76,y-4,Math.max(1,92*fill),8);
@@ -347,8 +384,8 @@ function draw(){
     paint(c,GT,13,13,[FILMS[i]],[phi[i]]);c.lineWidth=1;c.strokeStyle='rgba(20,30,32,.35)';c.beginPath();c.arc(65,65,52,0,TAU);c.stroke();tab(c,65,65,58,phi[i],FILMS[i],5);
     const e=Math.round((Dm[d.metric]-1)*100), txt=d.mode==='hold'?'held':METRICS[d.metric].n+' '+val(d.metric);
     if($('l'+i).textContent!==txt)$('l'+i).textContent=txt;
-    if(d.mode!=='hold'&&d.mode!=='range'&&Math.abs(e)>S.band)bad.push(`${FILMS[i].n}: ${METRICS[d.metric].n.toLowerCase()} ${Math.abs(e)}% ${e<0?'low':'high'}`);});
-  S.discs.forEach((d,i)=>{const rg=d.mode==='range',tl=$('tile'+i),e=Math.round((Dm[d.metric]-1)*100),ok=rg||Math.abs(e)<=S.band,k=tl.children;
+    if(d.mode!=='hold'&&!isRg(d)&&Math.abs(e)>S.band)bad.push(`${FILMS[i].n}: ${METRICS[d.metric].n.toLowerCase()} ${Math.abs(e)}% ${e<0?'low':'high'}`);});
+  S.discs.forEach((d,i)=>{const rg=isRg(d),tl=$('tile'+i),e=Math.round((Dm[d.metric]-1)*100),ok=rg||Math.abs(e)<=S.band,k=tl.children;
     const a=AB[d.metric],v=val(d.metric),st=rg?Math.round(rangeFrac(d.metric)*100)+'% of range':ok?'on target':(e<0?'\u25BC ':'\u25B2 ')+Math.abs(e)+'% '+(e<0?'low':'high');
     if(k[0].lastChild.textContent!==a)k[0].lastChild.textContent=a;if(k[1].textContent!==v)k[1].textContent=v;if(k[2].textContent!==st)k[2].textContent=st;tl.className='tile '+(ok?'on':'off');});
   const el=$('status'), st0=isStopped(), msg=st0?'Bike stopped: films together, black and clear':bad.length?bad.join(' · '):'All in band: films evenly spaced';
@@ -367,13 +404,13 @@ let lastCrankAt=0, wake=null, gpsId=null, lastFix=null, prevCrank=null;
 const say=(id,msg)=>{$(id).textContent=msg;};
 async function keepAwake(){try{if('wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null;});}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&anyLive())keepAwake();});
-function wentLive(k){if(!anyLive()){S.ride=false;MK.forEach(j=>S.m[j]=1);}live[k]=true;sync();keepAwake();}
+function wentLive(k){if(!anyLive()){S.ride=false;MK.forEach(j=>S.m[j]=1);if(S.autoRec&&!rec&&!replay)startRec();}live[k]=true;sync();keepAwake();}
 function hav(a,b){const R=6371000,r=Math.PI/180,dLat=(b.latitude-a.latitude)*r,dLon=(b.longitude-a.longitude)*r,
   h=Math.sin(dLat/2)**2+Math.cos(a.latitude*r)*Math.cos(b.latitude*r)*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
 $('bGps').onclick=()=>{
-  if(gpsId!==null){navigator.geolocation.clearWatch(gpsId);gpsId=null;lastFix=null;live.speed=false;say('sGps','off');sync();return;}
+  if(gpsId!==null){navigator.geolocation.clearWatch(gpsId);gpsId=null;lastFix=null;live.speed=false;S.src.gps=false;say('sGps','off');sync();return;}
   if(!navigator.geolocation){say('sGps','location is not available in this browser');return;}
-  say('sGps','waiting for a fix');
+  S.src.gps=true;say('sGps','waiting for a fix');
   gpsId=navigator.geolocation.watchPosition(p=>{let v=p.coords.speed;
     if(v===null||isNaN(v)){v=0;if(lastFix){const dt=(p.timestamp-lastFix.timestamp)/1000;if(dt>0)v=hav(lastFix.coords,p.coords)/dt;}}
     lastFix=p;const kmh=Math.max(0,v*3.6);
@@ -381,23 +418,27 @@ $('bGps').onclick=()=>{
     say('sGps',liveVal.speed.toFixed(1)+' km/h, accuracy ±'+Math.round(p.coords.accuracy)+' m');
   },e=>{say('sGps',e.code===1?'permission refused: allow location for this site':'no fix yet ('+e.message+')');},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
 };
-async function ble(k,service,char,parse,sid){
-  if(!navigator.bluetooth){say(sid,'Bluetooth needs Chrome on Android over https');return;}
-  try{say(sid,'choose your sensor');
-    const dev=await navigator.bluetooth.requestDevice({filters:[{services:[service]}]});
-    dev.addEventListener('gattserverdisconnected',()=>{live[k]=false;say(sid,'disconnected: tap to reconnect');sync();});
-    const srv=await dev.gatt.connect(),ch=await (await srv.getPrimaryService(service)).getCharacteristic(char);
-    await ch.startNotifications();
-    ch.addEventListener('characteristicvaluechanged',e=>{const v=parse(e.target.value);if(v===null)return;liveVal[k]=v;if(!live[k])wentLive(k);say(sid,(dev.name||'sensor')+': '+Math.round(v)+' '+METRICS[k].u);});
-    say(sid,(dev.name||'sensor')+' connected, waiting for data');
-  }catch(e){say(sid,e.name==='NotFoundError'?'no sensor chosen':'could not connect: '+e.message);}
+const BLE={};
+function reg(btn,k,service,char,parse,sid){BLE[k]={service,char,parse,sid};$(btn).onclick=()=>ble(k);}
+async function bleConnect(k,dev){const b=BLE[k];
+  if(!dev.aethrWatched){dev.aethrWatched=true;dev.addEventListener('gattserverdisconnected',()=>{live[k]=false;say(b.sid,'connection lost: trying again');sync();bleRetry(k,dev);});}
+  const srv=await dev.gatt.connect(),ch=await (await srv.getPrimaryService(b.service)).getCharacteristic(b.char);
+  await ch.startNotifications();
+  ch.addEventListener('characteristicvaluechanged',e=>{const v=b.parse(e.target.value);if(v===null)return;liveVal[k]=v;if(!live[k])wentLive(k);say(b.sid,(dev.name||'sensor')+': '+Math.round(v)+' '+METRICS[k].u);});
+  S.src[k]=dev.name||'sensor';say(b.sid,(dev.name||'sensor')+' connected, waiting for data');}
+async function bleRetry(k,dev){for(let n=0;n<8;n++){await new Promise(r=>setTimeout(r,4000));try{await bleConnect(k,dev);return;}catch(e){}}say(BLE[k].sid,'disconnected: tap to reconnect');}
+async function ble(k){const b=BLE[k];
+  if(!navigator.bluetooth){say(b.sid,'Bluetooth needs Chrome on Android over https');return;}
+  try{say(b.sid,'choose your sensor');
+    const dev=await navigator.bluetooth.requestDevice({filters:[{services:[b.service]}]});await bleConnect(k,dev);
+  }catch(e){say(b.sid,e.name==='NotFoundError'?'no sensor chosen':'could not connect: '+e.message);}
 }
-$('bHr').onclick=()=>ble('hr','heart_rate','heart_rate_measurement',dv=>(dv.getUint8(0)&1)?dv.getUint16(1,true):dv.getUint8(1),'sHr');
-$('bCad').onclick=()=>ble('cadence','cycling_speed_and_cadence','csc_measurement',dv=>{const f=dv.getUint8(0);let o=1;if(f&1)o+=6;if(!(f&2))return null;
+reg('bHr','hr','heart_rate','heart_rate_measurement',dv=>(dv.getUint8(0)&1)?dv.getUint16(1,true):dv.getUint8(1),'sHr');
+reg('bCad','cadence','cycling_speed_and_cadence','csc_measurement',dv=>{const f=dv.getUint8(0);let o=1;if(f&1)o+=6;if(!(f&2))return null;
   const rev=dv.getUint16(o,true),tm=dv.getUint16(o+2,true);let out=null;
   if(prevCrank){const dr=(rev-prevCrank.rev)&0xffff,dtm=((tm-prevCrank.tm)&0xffff)/1024;if(dr>0&&dtm>0){out=dr/dtm*60;lastCrankAt=performance.now();}}else{out=0;lastCrankAt=performance.now();}
   prevCrank={rev,tm};return out;},'sCad');
-$('bPow').onclick=()=>ble('power','cycling_power','cycling_power_measurement',dv=>dv.getInt16(2,true),'sPow');
+reg('bPow','power','cycling_power','cycling_power_measurement',dv=>dv.getInt16(2,true),'sPow');
 function setBacklight(on){backlight=on;const el=document.querySelector('.stage'),c=$('stack');el.classList.toggle('simple',on);el.classList.toggle('backlight',on);c.width=c.height=on?920:460;
   if(on&&document.fonts&&document.fonts.load)document.fonts.load('300 30px "IBM Plex Sans"');
   if(on){const p=el.requestFullscreen&&el.requestFullscreen();if(p&&p.catch)p.catch(()=>{});keepAwake();}else if(document.fullscreenElement){const p=document.exitFullscreen();if(p&&p.catch)p.catch(()=>{});}}
@@ -409,14 +450,93 @@ document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement
 $('bFull').onclick=()=>{const el=document.querySelector('.stage');const p=document.fullscreenElement?document.exitFullscreen():el.requestFullscreen();if(p&&p.catch)p.catch(()=>{});keepAwake();};
 
 /* remember settings on this phone */
-const KEY='aethr.filmstack.ride.v1';let saved=null;
-try{saved=JSON.parse(localStorage.getItem(KEY));}catch(e){}
-if(saved){['view','backing','sens','spin','display','focus','smooth','band','maxTurn','rot','rise'].forEach(k=>{if(k in saved)S[k]=saved[k];});if(!('band' in saved))S.sens=2;if(Array.isArray(saved.inks)&&saved.inks.length===3)S.inks=saved.inks.slice();if(saved.ranges)MK.forEach(k=>{if(saved.ranges[k])Object.assign(S.ranges[k],saved.ranges[k]);});if(saved.targets)Object.assign(S.targets,saved.targets);if(Array.isArray(saved.discs)&&saved.discs.length===3)S.discs.forEach((d,i)=>Object.assign(d,saved.discs[i]));
-  MK.forEach(k=>$('tg_'+k).value=S.targets[k]);}
+/* ---------- recording, replay, ride spheres ---------- */
+const COLS=['speed','cadence','hr','power'], RIDX='aethr.rides.v1', RKEY=id=>'aethr.ride.'+id, GS=geom(64);
+let rec=null, replay=null;
+const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v;}catch(e){return d;}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){say('sRec','storage is full: save older rides as CSV and delete them');return false;}};
+const fmtDur=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+' h '+m+' min':m+' min '+(s%60)+' s';};
+const clock=s=>{s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+function stepRec(){const now=performance.now();if(now-rec.last<1000)return;rec.last=now;
+  const t=Math.round((Date.now()-rec.start)/1000),any=anyLive();
+  rec.rows.push([t].concat(COLS.map(k=>live[k]?Math.round(liveVal[k]*10)/10:any?null:Math.round(S.m[k]*S.targets[k]*10)/10)));
+  $('bRec').textContent='Stop recording '+clock(t);if(rec.rows.length%30===0)saveRec(false);}
+function saveRec(final){if(!rec||rec.rows.length<5)return;lsSet(RKEY(rec.id),rec.rows);
+  const idx=lsGet(RIDX,[]),m=idx.find(r=>r.id===rec.id)||(idx.unshift({id:rec.id,start:rec.start}),idx[0]);
+  m.dur=rec.rows[rec.rows.length-1][0];m.n=rec.rows.length;if(final)m.img=sphereFor(rec.rows);lsSet(RIDX,idx);}
+function startRec(){if(rec||replay)return;rec={id:'r'+Date.now(),start:Date.now(),rows:[],last:performance.now()};$('bRec').setAttribute('aria-pressed','true');$('bRec').textContent='Stop recording 0:00';say('sRec','recording');keepAwake();}
+function stopRec(){if(!rec)return;const n=rec.rows.length;saveRec(true);rec=null;$('bRec').setAttribute('aria-pressed','false');$('bRec').textContent='Record ride';say('sRec',n<5?'too short to keep':'saved to your rides');renderRides();}
+addEventListener('pagehide',()=>saveRec(false));
+function stepReplay(dt){const r=replay,rows=r.rows;r.t+=dt*r.rate;while(r.i+1<rows.length&&rows[r.i+1][0]<=r.t)r.i++;
+  const row=rows[r.i];COLS.forEach((k,c)=>{const v=row[c+1];S.m[k]=v==null?1:clamp(v/S.targets[k],0,2);});
+  const msg='replaying '+clock(r.t-rows[0][0])+' of '+clock(rows[rows.length-1][0]-rows[0][0]);if($('sReplay').textContent!==msg)say('sReplay',msg);
+  if(r.t>rows[rows.length-1][0]+1){replay=null;say('sReplay','replay finished');}}
+function startReplay(id){const rows=lsGet(RKEY(id),null);if(!rows||!rows.length){say('sReplay','that ride has no data');return;}
+  if(rec)stopRec();S.ride=false;S.stopped=false;replay={rows,i:0,t:rows[0][0],rate:+$('rpRate').value};off.fill(0);att.fill(false);sync();}
+/* the ride's average picture: run the film model over the whole ride and average the disc in linear light */
+function sphereFor(rows){
+  const snap={m:Object.assign({},S.m),Dm:Object.assign({},Dm),off:off.slice(),cur:cur.slice(),att:att.slice(),tb:trendBase.slice(),base,anim:S.anim,stopped:S.stopped};
+  S.anim=true;S.stopped=false;cur.fill(null);off.fill(0);trendBase.fill(null);
+  const g=GS,n=g.idx.length,acc=new Float64Array(n*3),lut=DES[S.design].lut,stride=Math.max(1,Math.ceil(rows.length/900));let cnt=0,first=true;
+  for(let j=0;j<rows.length;j+=stride){const r=rows[j];COLS.forEach((k,c)=>{const v=r[c+1];S.m[k]=v==null?1:clamp(v/S.targets[k],0,2);});
+    if(first){MK.forEach(k=>Dm[k]=S.m[k]);first=false;}
+    advance(stride);if(isStopped())continue;
+    const sh=cur.map(p=>((Math.round((p||0)/TAU*NT)%NT)+NT)%NT);
+    for(let p=0;p<n;p++){let R=1,G=1,B=1;const ro=g.r[p]*NT,tp=g.t[p];
+      for(let k=0;k<3;k++){let ti=tp-sh[k];if(ti<0)ti+=NT;const d=lut[ro+ti],ink=FILMS[k].ink;R*=1-d*(1-ink[0]);G*=1-d*(1-ink[1]);B*=1-d*(1-ink[2]);}
+      acc[p*3]+=Math.pow(R,2.2);acc[p*3+1]+=Math.pow(G,2.2);acc[p*3+2]+=Math.pow(B,2.2);}
+    cnt++;}
+  Object.assign(S.m,snap.m);Object.assign(Dm,snap.Dm);snap.off.forEach((v,i)=>off[i]=v);snap.cur.forEach((v,i)=>cur[i]=v);snap.att.forEach((v,i)=>att[i]=v);snap.tb.forEach((v,i)=>trendBase[i]=v);base=snap.base;S.anim=snap.anim;S.stopped=snap.stopped;
+  if(!cnt)return null;
+  const c1=document.createElement('canvas');c1.width=c1.height=64;const x1=c1.getContext('2d'),im=x1.createImageData(64,64);im.data.fill(255);
+  for(let p=0;p<n;p++){const o=g.idx[p]*4,a=g.a[p]/255;for(let c=0;c<3;c++){const v=Math.pow(acc[p*3+c]/cnt,1/2.2)*255;im.data[o+c]=v*a+255*(1-a);}}
+  x1.putImageData(im,0,0);const c2=document.createElement('canvas');c2.width=c2.height=192;const x2=c2.getContext('2d');x2.imageSmoothingQuality='high';x2.drawImage(c1,0,0,192,192);
+  return c2.toDataURL('image/jpeg',.9);}
+function renderRides(){const idx=lsGet(RIDX,[]);let changed=false;
+  idx.forEach(m=>{if(!m.img&&(!rec||rec.id!==m.id)){const rows=lsGet(RKEY(m.id),null);if(rows){m.img=sphereFor(rows);changed=true;}}});if(changed)lsSet(RIDX,idx);
+  $('rides').innerHTML=idx.length?idx.map(m=>`<div class="rideRow" data-id="${m.id}"><div class="sphere" style="${m.img?`background-image:url(${m.img})`:''}" title="Tap to enlarge"></div><div class="rmeta"><b>${new Date(m.start).toLocaleString([], {day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}</b><span>${fmtDur(m.dur||0)}, ${m.n||0} samples</span><div class="rbtns"><button data-a="replay">Replay</button><button data-a="csv">Save CSV</button><button data-a="remake">Remake sphere</button><button data-a="del">Delete</button></div></div></div>`).join(''):'<p class="note">No rides yet. Press Record ride, or connect a live source with auto-record on.</p>';}
+$('rides').onclick=e=>{const row=e.target.closest('.rideRow');if(!row)return;const id=row.dataset.id,a=e.target.dataset.a;
+  if(e.target.classList.contains('sphere')){e.target.classList.toggle('big');return;}
+  if(a==='replay')startReplay(id);
+  else if(a==='csv'){const rows=lsGet(RKEY(id),[]),m=lsGet(RIDX,[]).find(r=>r.id===id),d=new Date(m?m.start:Date.now()),pad=v=>String(v).padStart(2,'0');
+    const csv='time_s,speed_kmh,cadence_rpm,hr_bpm,power_w\n'+rows.map(r=>r.map(v=>v==null?'':v).join(',')).join('\n'),u=URL.createObjectURL(new Blob([csv],{type:'text/csv'})),l=document.createElement('a');
+    l.href=u;l.download=`aethr-ride-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.csv`;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);}
+  else if(a==='remake'){const idx=lsGet(RIDX,[]),m=idx.find(r=>r.id===id),rows=lsGet(RKEY(id),null);if(m&&rows){m.img=sphereFor(rows);lsSet(RIDX,idx);renderRides();}}
+  else if(a==='del'){if(e.target.dataset.armed){try{localStorage.removeItem(RKEY(id));}catch(x){}lsSet(RIDX,lsGet(RIDX,[]).filter(r=>r.id!==id));renderRides();}else{e.target.dataset.armed='1';e.target.textContent='Confirm delete';}}};
+$('bRec').onclick=()=>rec?stopRec():startRec();
+$('bRpStop').onclick=()=>{replay=null;say('sReplay','replay stopped');};
+$('rpRate').onchange=e=>{if(replay)replay.rate=+e.target.value;};
+$('autoRec').onchange=e=>{S.autoRec=e.target.checked;};
+$('rideFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const lines=String(rd.result).split(/\r?\n/).filter(l=>l.trim());if(lines.length<3){say('sReplay','that file has no ride data');return;}
+    const hd=lines[0].toLowerCase().split(','),col=n=>hd.findIndex(h=>h.includes(n)),ci=[col('time'),col('speed'),col('cad'),col('hr')<0?col('heart'):col('hr'),col('power')];
+    const rows=lines.slice(1).map((l,j)=>{const p=l.split(',');return ci.map((c,q)=>{if(c<0)return q?null:j;const v=parseFloat(p[c]);return isNaN(v)?(q?null:j):v;});});
+    const id='r'+Date.now(),idx=lsGet(RIDX,[]);if(!lsSet(RKEY(id),rows))return;idx.unshift({id,start:f.lastModified||Date.now(),dur:rows[rows.length-1][0]-rows[0][0],n:rows.length,img:sphereFor(rows)});lsSet(RIDX,idx);renderRides();say('sReplay','loaded '+f.name);};rd.readAsText(f);e.target.value='';};
+
+/* ---------- settings, presets, remembered sources ---------- */
+const KEY='aethr.filmstack.ride.v1', PKEY='aethr.presets.v1';
+const snapSettings=()=>JSON.parse(JSON.stringify({inks:S.inks,rot:S.rot,curve:S.curve,orbMax:S.orbMax,ranges:S.ranges,band:S.band,maxTurn:S.maxTurn,display:S.display,focus:S.focus,smooth:S.smooth,view:S.view,backing:S.backing,sens:S.sens,spin:S.spin,targets:S.targets,discs:S.discs,autoRec:S.autoRec}));
+function applySettings(o){if(!o)return;['view','backing','sens','spin','display','focus','smooth','band','maxTurn','rot','curve','orbMax','autoRec'].forEach(k=>{if(k in o)S[k]=o[k];});
+  if(Array.isArray(o.inks)&&o.inks.length===3)S.inks=o.inks.slice();if(o.ranges)MK.forEach(k=>{if(o.ranges[k])Object.assign(S.ranges[k],o.ranges[k]);});if(o.targets)Object.assign(S.targets,o.targets);
+  if(Array.isArray(o.discs)&&o.discs.length===3)S.discs.forEach((d,i)=>Object.assign(d,o.discs[i]));MK.forEach(k=>$('tg_'+k).value=S.targets[k]);off.fill(0);att.fill(false);trendBase.fill(null);}
+function renderPresets(){const ps=lsGet(PKEY,{}),names=Object.keys(ps);$('psSel').innerHTML=names.length?names.map(n=>`<option>${n.replace(/[<>&]/g,'')}</option>`).join(''):'<option value="">No presets saved</option>';}
+$('psSave').onclick=()=>{const n=$('psName').value.trim().replace(/[<>&]/g,'');if(!n){say('sPs','type a name first');return;}const ps=lsGet(PKEY,{});ps[n]=snapSettings();if(lsSet(PKEY,ps)){renderPresets();$('psSel').value=n;$('psName').value='';say('sPs','saved '+n);}};
+$('psLoad').onclick=()=>{const ps=lsGet(PKEY,{}),n=$('psSel').value;if(ps[n]){applySettings(ps[n]);sync();say('sPs','loaded '+n);}};
+$('psDel').onclick=()=>{const ps=lsGet(PKEY,{}),n=$('psSel').value;if(n in ps){delete ps[n];lsSet(PKEY,ps);renderPresets();say('sPs','deleted '+n);}};
+const saved=lsGet(KEY,null);
+if(saved){applySettings(saved);if(!('band' in saved))S.sens=2;if(saved.src)Object.assign(S.src,saved.src);
+  if(!('curve' in saved)){S.ranges.speed.lo=0;S.ranges.cadence.lo=0;if(S.discs[0].mode==='range')S.discs[0].mode='orbit';}}
 const firstEffort=saved&&!('rot' in saved);
-setInterval(()=>{try{localStorage.setItem(KEY,JSON.stringify({inks:S.inks,rot:S.rot,rise:S.rise,ranges:S.ranges,band:S.band,maxTurn:S.maxTurn,display:S.display,focus:S.focus,smooth:S.smooth,design:S.design,view:S.view,backing:S.backing,sens:S.sens,spin:S.spin,targets:S.targets,discs:S.discs}));}catch(e){}},2000);
+setInterval(()=>{try{localStorage.setItem(KEY,JSON.stringify(Object.assign(snapSettings(),{src:S.src})));}catch(e){}},2000);
 start({});
 if(firstEffort)$('bPreset').click();
+renderPresets();renderRides();
+/* pick up the sources used last time: GPS restarts by itself; a sensor reconnects by itself only where Chrome allows it */
+(async()=>{if(S.src.gps)$('bGps').click();
+  for(const k of ['hr','cadence','power']){const name=S.src[k];if(!name||!BLE[k])continue;const sid=BLE[k].sid;let done=false;
+    if(navigator.bluetooth&&navigator.bluetooth.getDevices){try{const dev=(await navigator.bluetooth.getDevices()).find(d=>(d.name||'sensor')===name);
+      if(dev){say(sid,'looking for '+name);if(dev.watchAdvertisements){const ac=new AbortController();await new Promise((res,rej)=>{dev.addEventListener('advertisementreceived',res,{once:true});dev.watchAdvertisements({signal:ac.signal}).catch(rej);setTimeout(()=>rej(new Error('not found')),20000);});ac.abort();}
+        await bleConnect(k,dev);done=true;}}catch(e){}}
+    if(!done)say(sid,'tap to reconnect '+name);}})();
 })();
 </script>
 </body>
